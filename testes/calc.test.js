@@ -98,3 +98,35 @@ test('biblioteca: toda tabela é legível e os valores são os do manual', () =>
     ['grove-gmk4100l-cp6-3', 28.25, 22, 4600], ['grove-rt890e-cp9-9', 43.2, 34, 775], ['terex-rt-555-cp6-4', 33.53, 32, 900]
   ]) assert.equal(cap(id, l, r), c, id);
 });
+
+const Mapa = require('../mapa.js');
+const noMapa = o => { const d = { ...ex, ...o }; Mapa.fixar(d); return d; };
+test('mapa: sem mover nada, os raios e as contas são os digitados', () => {
+  const d = noMapa({}), G = Mapa.sincronizar(d);
+  assert.equal(d.g1_rmax, '8'); assert.equal(d.g2_rmax, '7'); assert.equal(d.g1_angulo, ex.g1_angulo);
+  const a = calcular(ex), b = calcular(d, G);
+  assert.equal(b.veredito, 'ok');
+  a.guindastes.forEach((g, k) => { assert.equal(b.guindastes[k].pior, g.pior); assert.ok(Math.abs(b.guindastes[k].folgaLanca - g.folgaLanca) < 1e-9); });
+});
+test('mapa: afastar o guindaste muda raio e capacidade e apaga o que era do raio antigo', () => {
+  const d = noMapa({ g1_cmax: '23500' }); Mapa.aoRaio(d, 1, 9.53);
+  const G = Mapa.sincronizar(d), r = calcular(d, G);
+  assert.equal(d.g1_rmax, '9,6'); assert.equal(d.g1_cmax, undefined); assert.equal(d.g1_angulo, undefined);
+  assert.equal(r.guindastes[0].cmax, 17000); assert.equal(d.g2_rmax, '7'); assert.equal(d.g2_angulo, ex.g2_angulo);
+  assert.equal(st(r, 1, 'Carga por patola'), 'atencao'); assert.equal(st(r, 2, 'Carga por patola'), 'ok');
+  Mapa.aoRaio(d, 1, 8); assert.equal(st(calcular(d, Mapa.sincronizar(d)), 1, 'Carga por patola'), 'ok');
+});
+test('mapa: destino dá raio mínimo e máximo; um guindaste gira, dois andam em linha reta', () => {
+  const um = noMapa({ qtd: '1' }); Object.assign(um, { g1_x: '0', g1_y: '0', p_x: '10', p_y: '0', f_x: '0', f_y: '12' });
+  Mapa.sincronizar(um); assert.equal(um.g1_rmax, '12'); assert.equal(um.g1_rmin, '10');
+  const dois = noMapa({}); Object.assign(dois, { d1: '1', d2: '1', g1_x: '0', g1_y: '0', p_x: '-6', p_y: '6', f_x: '6', f_y: '6' });
+  Mapa.sincronizar(dois); assert.equal(dois.g1_rmin, '5'); assert.equal(dois.g1_rmax, '7,9');
+});
+test('mapa: distâncias, sobreposição e lado da lança', () => {
+  const q = (x, y, l) => [[x, y], [x + l, y], [x + l, y + l], [x, y + l]];
+  assert.equal(Mapa.distancia(q(0, 0, 2), q(5, 0, 2)), 3); assert.equal(Mapa.distancia(q(0, 0, 2), q(5, 6, 2)), 5); assert.equal(Mapa.distancia(q(0, 0, 4), q(3, 0, 4)), -1);
+  const d = noMapa({}); Mapa.aoRaio(d, 1, 3); assert.equal(st(calcular(d, Mapa.sincronizar(d)), 1, 'Folga entre peça e pat'), 'falha');
+  const e = noMapa({ g1_fonte: 'Manual, içamento na traseira' }); assert.equal(st(calcular(e, Mapa.sincronizar(e)), 1, 'Lado'), 'ok');
+  e.g1_giro = '180'; assert.equal(st(calcular(e, Mapa.sincronizar(e)), 1, 'Lado'), 'atencao');
+  const j = noMapa({}); j.g2_x = j.g1_x; j.g2_y = j.g1_y; assert.equal(st(calcular(j, Mapa.sincronizar(j)), 0, 'Distância entre'), 'falha');
+});

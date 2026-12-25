@@ -11,6 +11,15 @@ Se o seu não estiver lá, cole a tabela do manual, na configuração exata: uma
 Se a tabela tiver várias lanças, comece com uma linha como `lança 11,5 17,3 21,9`. Use `-` onde não houver capacidade.
 Ela também não verifica olhais nem resistência da peça. As hipóteses saem impressas na memória de cálculo.
 
+## Mapa
+
+Em **Mover guindastes**, arraste guindastes e peça com o mouse, o dedo ou as setas do teclado (Shift anda 1 m). O raio sai da distância, e capacidade, folgas e verificações mudam na hora.
+
+- **Marcar posição final**: o plano passa a usar o maior e o menor raio do trajeto. Com um guindaste, a lança gira pelo lado mais curto; com dois, a carga anda em linha reta.
+- A lista de lanças mostra a utilização de cada uma na posição atual.
+- Ao mudar o raio, ângulo, cabo e capacidade digitados à mão são apagados, porque valiam para o raio antigo. A carga por patola fica, com um aviso para confirmar.
+- O mapa não considera obstáculos, desnível nem rede elétrica.
+
 ## Cadastro
 
 Guindastes, amarrações, dormentes, peças, clientes, responsáveis e empresa são preenchidos uma vez e escolhidos numa lista nos próximos planos.
@@ -24,6 +33,7 @@ As fontes da biblioteca, o que falta e os outros manuais estão em `MANUAIS.md`.
 - `biblioteca.js`: tabelas de carga de fabricantes
 - `cadastro.js`: itens reutilizáveis
 - `calc.js`: contas e verificações
+- `mapa.js`: posições, raios e folgas tirados do mapa
 - `desenhos.js`: vistas 3D, corte e topo
 - `folhas.js`: folhas do PDF
 - `app.js`: formulário

@@ -103,9 +103,9 @@
       nova(r.dois ? 'Guindaste ' + g.i : 'Dados do guindaste', s);
     }
     nova('Vista isométrica', iso(r, X + 6, Y + 6, W - 12, FIM - Y - 24) + T(X, FIM - 2, 'Representação simplificada, em proporção com os dados informados.', { c: '#666', t: 6.5 }));
-    nova('Vista de corte', corte(r, X + 6, Y + 6, W - 12, FIM - Y - 24) + T(X, FIM - 2, 'Geometria em escala com os dados informados. Os equipamentos são representações simplificadas.', { c: '#666', t: 6.5 }));
+    nova('Vista de corte', corte(r, X + 6, Y + 6, W - 12, FIM - Y - 24) + T(X, FIM - 2, 'Geometria em escala com os dados informados' + (r.mapa.ativo ? ', cada guindaste no plano da sua lança e no raio máximo' : '') + '. Os equipamentos são representações simplificadas.', { c: '#666', t: 6.5 }));
     if (r.hdest > 0) nova('Posição final', corte(r, X + 6, Y + 6, W - 12, FIM - Y - 24, true) + T(X, FIM - 2, `Peça apoiada a ${f(r.hdest)} m do piso. Afrouxar as lingas só após conferir apoio e travamento.`, { c: '#666', t: 6.5 }));
-    nova('Vista de topo', topo(r, X + 6, Y + 6, W - 12, FIM - Y - 24) + T(X, FIM - 2, 'Círculos tracejados: raio máximo de trabalho. Peça desenhada com a largura voltada para a lança.', { c: '#666', t: 6.5 }));
+    nova('Vista de topo', topo(r, X + 6, Y + 6, W - 12, FIM - Y - 24) + T(X, FIM - 2, r.mapa.ativo ? 'Posições em escala, tiradas do mapa. Círculos tracejados: raio máximo de trabalho.' + (r.mapa.fim ? ' Linha pontilhada: trajeto suposto da carga.' : '') : 'Círculos tracejados: raio máximo de trabalho. Peça desenhada com a largura voltada para a lança.', { c: '#666', t: 6.5 }));
     { const n = r.guindastes.length, h = (FIM - Y) / n; let s = '';
       r.guindastes.forEach((g, k) => { const y = Y + k * h; s += R(X, y, W / 2, h) + R(X + W / 2, y, W / 2, h) + T(X + 8, y + 14, (n > 1 ? 'Guindaste ' + g.i + ': patolamento' : 'Patolamento'), { b: 1 }) + T(X + W / 2 + 8, y + 14, (n > 1 ? 'Guindaste ' + g.i + ': amarração' : 'Amarração'), { b: 1 }) + patola(g, X, y, W / 2, h) + linga(g, d, X + W / 2, y, W / 2, h); });
       nova('Patolamento e amarração', s); }

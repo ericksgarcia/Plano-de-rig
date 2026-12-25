@@ -49,7 +49,11 @@
 
   const config = (d, p) => ['contrapeso', 'bc', 'bl'].map(k => num(d[p + k], false)).join('|');
 
-  function calcular(d) {
+  // Lanças da primeira linha da tabela colada.
+  const lancas = txt => { const l = String(txt || '').trim().split(/\r?\n/)[0]; return /^[a-zç]/i.test(l) ? l.split(/[\s;|]+/).slice(1).map(t => num(t, false)).filter(v => v > 0) : []; };
+
+  // geo: medidas tiradas do mapa (Mapa.geo). Sem mapa, supõe peça de frente para a lança.
+  function calcular(d, geo) {
     const kg = k => num(d[k], true), n = k => num(d[k], false);
     const pos = v => v > 0 ? v : null;
     const dois = d.qtd === '2';
@@ -83,6 +87,8 @@
     // Área de vela: o limite do fabricante supõe até 1,2 m² por tonelada (EN 13000); acima disso, reduz pela raiz.
     const vela = comp && alt ? Math.max(comp, larg || 0) * alt * CW : null;
     const fvento = vela && peso ? Math.min(1, Math.sqrt(VELA_REF * peso / 1000 / vela)) : null;
+
+    if (geo?.entre != null) add(0, 'Distância entre os guindastes', geo.entre < 0 ? 'falha' : geo.entre < 1 ? 'atencao' : 'ok', f(geo.entre) + ' m', '1 m ou mais entre as patolas', geo.entre < 0 ? 'As bases estão uma sobre a outra no mapa.' : '');
 
     const parte = i => !dois ? 1 : d1 == null || d2 == null ? null : (i === 1 ? d2 : d1) / (d1 + d2);
     const guindastes = (dois ? [1, 2] : [1]).map(i => {
@@ -171,12 +177,21 @@
       g.folgaAlt = g.ponta == null || g.gancho == null ? null : g.ponta - g.gancho - FOLGA_MOITAO;
       add(i, 'Altura livre sob a lança', g.folgaAlt == null ? 'pendente' : g.folgaAlt < 0 ? 'falha' : g.folgaAlt < 1 ? 'atencao' : 'ok',
         f(g.folgaAlt) + ' m', 'sobra de 1 m ou mais', g.folgaAlt < 1 && g.folgaAlt != null ? 'Faltam ' + f(1 - g.folgaAlt) + ' m: encurte a linga, suba menos ou use mais lança.' : 'Estimativa geométrica.', p + 'lanca');
+      const mg = geo?.g[i - 1], frente = mg ? mg.avanco : larg == null ? null : larg / 2;
+      // No raio mínimo a lança fica mais em pé e passa mais perto da peça.
+      const passa = a => (PE_LANCA + g.lanca * Math.sin(a) - sobe - alt) / Math.tan(a) - frente - MEIA_LANCA;
       g.folgaLanca = g.ponta == null || alt == null || larg == null || sobe == null ? null
-        : (g.ponta - sobe - alt) / Math.tan(rad(g.angulo)) - larg / 2 - MEIA_LANCA;
+        : Math.min(passa(rad(g.angulo)), g.rmin < g.rmax ? passa(Math.acos(g.rmin / g.lanca)) : Infinity);
       add(i, 'Folga entre peça e lança', g.folgaLanca == null ? 'pendente' : g.folgaLanca < 0 ? 'falha' : g.folgaLanca < .5 ? 'atencao' : 'ok',
-        f(g.folgaLanca) + ' m', 'sobra de 0,5 m ou mais', 'Com a largura da peça voltada para a lança.');
-      g.folgaPatola = g.bc && g.bl && larg && g.rmin ? g.rmin - larg / 2 - Math.max(g.bc, g.bl) / 2 : null;
-      add(i, 'Folga entre peça e patolas', g.folgaPatola == null ? 'pendente' : g.folgaPatola < 0 ? 'atencao' : 'ok', f(g.folgaPatola) + ' m', 'sem sobreposição');
+        f(g.folgaLanca) + ' m', 'sobra de 0,5 m ou mais', mg ? 'Medida no mapa, no pior ponto do trajeto.' : 'Com a largura da peça voltada para a lança.');
+      g.folgaPatola = !(g.bc && g.bl && larg && comp && g.rmin) && mg ? null : mg ? (mg.apoiada < 0 ? mg.apoiada : mg.passando) : g.bc && g.bl && larg && g.rmin ? g.rmin - larg / 2 - Math.max(g.bc, g.bl) / 2 : null;
+      add(i, 'Folga entre peça e patolas', g.folgaPatola == null ? 'pendente' : mg?.apoiada < 0 ? 'falha' : g.folgaPatola < 0 ? 'atencao' : 'ok', f(g.folgaPatola) + ' m', 'sem sobreposição',
+        g.folgaPatola == null ? '' : mg?.apoiada < 0 ? 'A peça apoiada fica em cima da base do guindaste. Afaste um do outro.' : g.folgaPatola < 0 ? 'A peça passa por cima da base do guindaste.' : '');
+      const fonte = String(d[p + 'fonte'] || '');
+      if (mg && /traseira/i.test(fonte) && !/360/.test(fonte)) {
+        const vale = /lateral/i.test(fonte) ? ['lateral', 'traseira'] : ['traseira'], fora = mg.setores.filter(x => !vale.includes(x));
+        add(i, 'Lado em que a lança trabalha', fora.length ? 'atencao' : 'ok', mg.setores.join(' e '), 'tabela vale para ' + vale.join(' e '), fora.length ? 'Gire a base do guindaste ou use a tabela de 360°.' : '');
+      }
 
       // Patolamento
       const inf = pos(K('patola')), pg = pos(K('pesog')), cp = N('contrapeso');
@@ -186,8 +201,9 @@
       g.dorm = { n: nd, c: dc, l: dl };
       g.area = nd && dc && dl ? nd * dc * dl : null;
       g.pressao = g.patola && g.area ? g.patola / g.area : null;
-      add(i, 'Carga por patola', g.patola == null ? 'pendente' : g.patolaEst ? 'atencao' : 'ok', f(g.patola, 0) + ' kg', 'dado do fabricante',
-        g.patolaEst && g.patola != null ? 'Estimada em 75% do peso total. Confirme com o fabricante.' : '');
+      const pref = !g.patolaEst && N('patref');
+      add(i, 'Carga por patola', g.patola == null ? 'pendente' : g.patolaEst || pref ? 'atencao' : 'ok', f(g.patola, 0) + ' kg', 'dado do fabricante',
+        pref ? 'O valor digitado era para o raio de ' + f(pref) + ' m. Confirme para ' + f(g.rmax) + ' m.' : g.patolaEst && g.patola != null ? 'Estimada em 75% do peso total. Confirme com o fabricante.' : '');
       cmp(i, 'Pressão no solo', g.pressao, pos(n('solo')), 'kg/cm²', 'Supõe carga uniforme sob os dormentes.', 2, p + 'dqtd', g.patola && dc && dl && n('solo') ? 'Use ' + Math.ceil(g.patola / (n('solo') * dc * dl)) + ' dormentes deste tamanho por patola, com rigidez para distribuir.' : '');
       const vf = pos(N('vento')); g.vlim = vf && fvento ? vf * fvento : null;
       cmp(i, 'Vento', n('ventoprev'), g.vlim, 'm/s', fvento < 1 ? 'Limite reduzido pela área da peça.' : 'Limite do fabricante.', 1, 'ventoprev', 'Espere o vento baixar.');
@@ -200,6 +216,6 @@
       veredito: tem('falha') ? 'falha' : tem('pendente') ? 'pendente' : tem('atencao') ? 'atencao' : 'ok'
     };
   }
-  raiz.Calc = { calcular, config, lerTabela, num, f, rad, PE_LANCA, FOLGA_MOITAO, MEIA_LANCA, FATOR_PATOLA };
+  raiz.Calc = { calcular, config, lancas, lerTabela, num, f, rad, PE_LANCA, FOLGA_MOITAO, MEIA_LANCA, FATOR_PATOLA };
   if (typeof module !== 'undefined') module.exports = raiz.Calc;
 })(typeof window !== 'undefined' ? window : globalThis);
