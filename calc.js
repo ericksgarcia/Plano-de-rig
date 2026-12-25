@@ -47,6 +47,8 @@
     return { pts: pts.filter(p => p[1] != null), busca };
   }
 
+  const config = (d, p) => ['contrapeso', 'bc', 'bl'].map(k => num(d[p + k], false)).join('|');
+
   function calcular(d) {
     const kg = k => num(d[k], true), n = k => num(d[k], false);
     const pos = v => v > 0 ? v : null;
@@ -99,6 +101,9 @@
         add(i, 'Leitura da tabela colada', tab.falta ? 'pendente' : tab.erro || fora || acima ? 'falha' : g.rmax == null ? 'pendente' : 'ok', tab.erro ? 'erro' : f(tmax, 0) + ' kg', 'raio dentro da tabela',
           tab.erro || (fora ? 'O raio está fora do que a tabela permite.' : acima ? 'A capacidade digitada é maior que a da tabela.' : 'Entre dois raios, vale o maior.'), p + 'tabela');
       }
+      // tabcfg: contrapeso e base para os quais a tabela do cadastro foi salva.
+      const cfg = d[p + 'tabcfg'];
+      if (tab && cfg && cfg !== config(d, p)) add(i, 'Tabela e configuração', 'atencao', 'mudou', 'mesmo contrapeso e base do cadastro', 'O contrapeso ou a base mudou. Cole a tabela desta configuração.', p + 'tabela');
       const nom = pos(N('nominal'));
       if (nom && Math.max(g.cmax || 0, g.cmin || 0) > nom * 1000 * 1.001) add(i, 'Capacidade nominal', 'falha', f(Math.max(g.cmax || 0, g.cmin || 0), 0) + ' kg', 'até ' + f(nom) + ' t', 'Capacidade acima da nominal. Confira a unidade.', p + 'cmax');
       g.bc = pos(N('bc')); g.bl = pos(N('bl'));
@@ -195,6 +200,6 @@
       veredito: tem('falha') ? 'falha' : tem('pendente') ? 'pendente' : tem('atencao') ? 'atencao' : 'ok'
     };
   }
-  raiz.Calc = { calcular, lerTabela, num, f, rad, PE_LANCA, FOLGA_MOITAO, MEIA_LANCA, FATOR_PATOLA };
+  raiz.Calc = { calcular, config, lerTabela, num, f, rad, PE_LANCA, FOLGA_MOITAO, MEIA_LANCA, FATOR_PATOLA };
   if (typeof module !== 'undefined') module.exports = raiz.Calc;
 })(typeof window !== 'undefined' ? window : globalThis);

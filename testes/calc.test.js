@@ -71,3 +71,8 @@ test('as dicas resolvem o problema', () => {
   q = dica(calcular({ ...ex, g1_rmax: '14' }), 'Utiliza').match(/raio até ([\d,]+)/)[1];
   assert.equal(st(calcular({ ...ex, g1_rmax: q }), 1, 'Utiliza'), 'ok');
 });
+test('mudar contrapeso com a tabela do cadastro gera atenção', () => {
+  const { config } = require('../calc.js'), g1_tabcfg = config(ex, 'g1_');
+  assert.equal(calcular({ ...ex, g1_tabcfg }).veredito, 'ok');
+  assert.equal(st(calcular({ ...ex, g1_tabcfg, g1_contrapeso: '1' }), 1, 'Tabela e'), 'atencao');
+});
