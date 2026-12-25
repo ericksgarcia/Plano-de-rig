@@ -1,6 +1,6 @@
 // node --test testes/*.test.js
 const { test } = require('node:test'), assert = require('node:assert');
-const { calcular, num } = require('../calc.js'), ex = require('../exemplo.js');
+const { calcular, lerTabela, num } = require('../calc.js'), ex = require('../exemplo.js');
 const perto = (a, b, t) => assert.ok(Math.abs(a - b) <= t, `${a} != ${b}`);
 const st = (r, g, nome) => r.checks.find(c => c.g === g && c.nome.startsWith(nome)).status;
 
@@ -18,12 +18,12 @@ test('exemplo atende', () => assert.equal(calcular(ex).veredito, 'ok', JSON.stri
 test('formulário vazio nunca passa', () => { for (const qtd of ['1', '2']) assert.equal(calcular({ qtd }).veredito, 'pendente'); });
 test('apagar qualquer dado essencial impede a aprovação', () => {
   for (const k of ['peso', 'margem', 'd1', 'limite', 'solo', 'ventoprev', 'rede', 'altura', 'largura', 'pega', 'sobe', 'origem',
-    ...['cmax', 'rmax', 'lanca', 'moitao', 'jib', 'outros', 'passadas', 'capperna', 'capmoitao', 'ckgm', 'lcap', 'lang', 'pernas', 'lcomp', 'vao', 'lkgm', 'patola', 'dqtd', 'vento', 'fonte', 'bc', 'bl'].map(k => 'g1_' + k)])
+    'destino', 'hdest', ...['tabela', 'rmax', 'lanca', 'moitao', 'jib', 'outros', 'passadas', 'capperna', 'capmoitao', 'ckgm', 'lcap', 'lang', 'pernas', 'lcomp', 'vao', 'lkgm', 'patola', 'dqtd', 'vento', 'fonte', 'bc', 'bl'].map(k => 'g1_' + k)])
     assert.equal(calcular({ ...ex, [k]: '' }).veredito, 'pendente', k);
 });
 test('sobrecarga reprova', () => {
   assert.equal(st(calcular({ ...ex, g1_cmax: '15000' }), 1, 'Utiliza'), 'falha');
-  assert.equal(st(calcular({ ...ex, g1_cmin: '15000' }), 1, 'Utiliza'), 'falha');
+  assert.equal(st(calcular({ ...ex, g1_rmin: '6', g1_cmin: '15000' }), 1, 'Utiliza'), 'falha');
   assert.equal(st(calcular({ ...ex, g1_lcap: '12' }), 1, 'Capacidade da linga'), 'falha');
   assert.equal(st(calcular({ ...ex, g1_passadas: '2' }), 1, 'Cabo do guincho'), 'falha');
   assert.equal(st(calcular({ ...ex, solo: '3' }), 1, 'Press'), 'falha');
@@ -32,7 +32,7 @@ test('sobrecarga reprova', () => {
   assert.equal(st(calcular({ ...ex, sobe: '12' }), 1, 'Altura'), 'falha');
 });
 test('um guindaste recebe toda a carga', () => perto(calcular({ ...ex, qtd: '1' }).guindastes[0].carga, 18000, .01));
-test('raio mínimo diferente exige capacidade própria', () => assert.equal(calcular({ ...ex, g1_rmin: '5', g1_cmin: '' }).veredito, 'pendente'));
+test('raio mínimo diferente exige capacidade própria', () => assert.equal(calcular({ ...ex, g1_tabela: '', g1_cmax: '23500', g1_rmin: '5' }).veredito, 'pendente'));
 test('patola estimada gera atenção', () => {
   const r = calcular({ ...ex, g1_patola: '', g1_pesog: '40000', solo: '9' });
   assert.equal(r.veredito, 'atencao'); assert.ok(r.guindastes[0].patola > 40000);
@@ -41,4 +41,33 @@ test('números em português', () => {
   assert.equal(num('18.000', true), 18000); assert.equal(num('13.498,2', true), 13498.2);
   assert.equal(num('1.81'), 1.81); assert.equal(num('1.810', false), 1.81);
   for (const s of ['', 'abc', '-5', '1,2,3']) assert.equal(num(s, true), null);
+});
+
+test('tabela: usa o raio maior, sem interpolar', () => {
+  const t = lerTabela('6 20.000\n8 10.000', 'kg', null);
+  assert.equal(t.busca(6), 20000); assert.equal(t.busca(6.1), 10000); assert.equal(t.busca(5), null); assert.equal(t.busca(8.1), null);
+});
+test('tabela com várias lanças escolhe a coluna exata', () => {
+  const s = 'lança 10 20\n6 30 25,5\n8 - 12';
+  assert.equal(lerTabela(s, 't', 20).busca(6), 25500); assert.equal(lerTabela(s, 't', 10).busca(8), null);
+  assert.ok(lerTabela(s, 't', 15).erro); assert.ok(lerTabela(s, 't', null).erro);
+});
+test('tabela ilegível reprova', () => {
+  for (const s of ['6 20000\nabc', '6', '6 1 2', '6 0', '6 100\n6 90', 'Raio Capacidade', '6 -5']) assert.ok(lerTabela(s, 'kg', 20).erro, s);
+  assert.equal(calcular({ ...ex, g1_tabela: 'lixo 1\nx' }).veredito, 'falha');
+  assert.equal(st(calcular({ ...ex, g1_cmax: '30000' }), 1, 'Leitura'), 'falha');
+  assert.equal(st(calcular({ ...ex, g1_rmax: '20' }), 1, 'Leitura'), 'falha');
+  assert.equal(st(calcular({ ...ex, g1_tabela: '', g1_cmax: '235000' }), 1, 'Capacidade nominal'), 'falha');
+});
+test('vento: peça com muita área reduz o limite', () => {
+  const r = calcular(ex); perto(r.guindastes[0].vlim, 9.9 * Math.sqrt(1.2 * 18 / (9 * 3.4 * 1.2)), .001);
+  perto(calcular({ ...ex, comprimento: '3', altura: '1' }).guindastes[0].vlim, 9.9, 1e-9);
+});
+test('destino mais alto que a subida reprova', () => assert.equal(st(calcular({ ...ex, hdest: '1,5' }), 0, 'Altura para'), 'falha'));
+test('as dicas resolvem o problema', () => {
+  const dica = (r, n) => r.checks.find(c => c.g === 1 && c.nome.startsWith(n)).nota;
+  let q = dica(calcular({ ...ex, solo: '2' }), 'Press').match(/\d+/)[0];
+  assert.equal(st(calcular({ ...ex, solo: '2', g1_dqtd: q }), 1, 'Press'), 'ok');
+  q = dica(calcular({ ...ex, g1_rmax: '14' }), 'Utiliza').match(/raio até ([\d,]+)/)[1];
+  assert.equal(st(calcular({ ...ex, g1_rmax: q }), 1, 'Utiliza'), 'ok');
 });

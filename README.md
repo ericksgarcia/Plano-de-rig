@@ -6,11 +6,13 @@ Calcula e monta planos de movimentação de carga com um ou dois guindastes. Abr
 2. Resolva o que aparecer como pendente, atenção ou não atende.
 3. Clique em **Baixar PDF** e leve ao responsável técnico para revisão e assinatura.
 
-A ferramenta não contém tabelas de carga. A capacidade precisa vir do manual do guindaste, na configuração exata.
-Ela também não verifica olhais, resistência da peça nem força do vento sobre a peça. As hipóteses saem impressas na memória de cálculo.
+A ferramenta não contém tabelas de carga. Cole a do manual do guindaste, na configuração exata: uma linha por raio, com raio e capacidade.
+Se a tabela tiver várias lanças, comece com uma linha como `lança 11,5 17,3 21,9`. Use `-` onde não houver capacidade.
+Ela também não verifica olhais nem resistência da peça. As hipóteses saem impressas na memória de cálculo.
 
 - `calc.js`: contas e verificações
-- `folhas.js`: desenhos e folhas do PDF
+- `desenhos.js`: vistas 3D, corte e topo
+- `folhas.js`: folhas do PDF
 - `app.js`: formulário
 - `testes/`: rode com `node --test testes/*.test.js`
 - `lib/`: jsPDF 2.5.2 e svg2pdf.js 2.2.4 (licença MIT)

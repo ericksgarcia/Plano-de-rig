@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <title>Plano de rigging</title>
-<meta name="claude:search" content="Calculadora de plano de rigging em português para içamento com um ou dois guindastes. A pessoa preenche peça, guindaste, lingas e patolamento, vê as verificações e baixa o plano em PDF com desenhos e memória de cálculo. Fundo branco e concreto com amarelo de segurança. Também: plano de movimentação de carga, lift plan.">
+<meta name="claude:search" content="Calculadora de plano de rigging em português para içamento com um ou dois guindastes. A pessoa preenche peça, guindaste, lingas e patolamento, cola a tabela de carga do manual, vê as verificações com dicas de correção e baixa o plano em PDF com vista 3D, desenhos e memória de cálculo. Fundo branco e concreto com amarelo de segurança. Também: plano de movimentação de carga, lift plan.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap">
 <style>
@@ -37,6 +37,10 @@ aside li div{display:flex;justify-content:space-between;gap:12px}aside li small{
 .falha b{color:var(--er)}.pendente b,.atencao b{color:var(--at)}#ver.falha b{color:#fff}#ver b{color:inherit!important}
 #folhas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:20px;margin-top:16px}
 #folhas svg{display:block;width:100%;height:auto;border:1px solid var(--li)}
+#nav{display:flex;gap:8px;overflow-x:auto;margin-bottom:28px;padding:3px}#nav a{flex:none;display:flex;gap:8px;align-items:center;min-height:44px;padding:0 14px;color:inherit;text-decoration:none;background:var(--pl);border-radius:3px;font-size:15px}#nav b{color:var(--at);font-size:13px}
+.vs{margin-top:14px}.vs [aria-pressed=true]{background:#111;color:#fff;border-color:#111}
+.ir{border:0;padding:0;min-height:36px;text-decoration:underline;font-size:14px}
+fieldset,section{scroll-margin-top:110px}textarea[wrap=off]{font-variant-numeric:tabular-nums;overflow-x:auto}
 #msg:empty{display:none}#msg{margin:10px 0 0;padding:10px 12px;background:#111;color:#fff}
 .n{color:var(--mu);max-width:70ch;margin:0 0 12px}
 @media(max-width:900px){.g{grid-template-columns:minmax(0,1fr)}aside{position:static;max-height:none}}
@@ -45,12 +49,12 @@ aside li div{display:flex;justify-content:space-between;gap:12px}aside li small{
 <div class="t"><div><h1>Plano de rigging</h1><p id="intro"></p></div>
 <div class="a"><button class="p" id="novo">Novo plano</button><button id="ex">Ver exemplo</button><button id="abrir">Abrir plano salvo</button><input type="file" id="arq" accept=".json" hidden></div></div>
 <div id="conf" hidden><p id="confmsg"></p><div class="a"><button class="p" id="sim">Substituir</button><button id="nao">Cancelar</button></div></div>
-<div id="msg" role="status"></div><div id="cena"></div></div></header>
+<div id="msg" role="status"></div><div class="a vs" role="group" aria-label="Vista do desenho"><button data-v="iso" aria-pressed="true">3D</button><button data-v="corte" aria-pressed="false">Corte</button><button data-v="topo" aria-pressed="false">Topo</button></div><div id="cena"></div></div></header>
 <div id="ver" class="b" aria-live="polite"><div class="m"><b id="vt"></b><span id="kpi"></span></div></div>
-<main class="b"><div class="m"><div class="g"><form id="form" autocomplete="off"></form>
+<main class="b"><div class="m"><nav id="nav" aria-label="Seções"></nav><div class="g"><form id="form" autocomplete="off"></form>
 <aside><h2>Verificações</h2><div id="lista"></div></aside></div>
-<section><div class="t"><div><h2>Folhas do plano</h2><p class="n" id="exp">O PDF sai com estas folhas. Quem assina é o responsável técnico habilitado.</p></div>
+<section id="folhas-t"><div class="t"><div><h2>Folhas do plano</h2><p class="n" id="exp">O PDF sai com estas folhas. Quem assina é o responsável técnico habilitado.</p></div>
 <div class="a"><button class="p" id="pdf">Baixar PDF</button><button id="salvar">Salvar plano (.json)</button></div></div><div id="folhas"></div></section></div></main>
 <script src="lib/jspdf.umd.min.js"></script><script src="lib/svg2pdf.umd.min.js"></script>
-<script src="calc.js"></script><script src="exemplo.js"></script><script src="folhas.js"></script><script src="app.js"></script>
+<script src="calc.js"></script><script src="exemplo.js"></script><script src="desenhos.js"></script><script src="folhas.js"></script><script src="app.js"></script>
 </body></html>
