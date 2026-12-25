@@ -6,7 +6,8 @@ Calcula e monta planos de movimentação de carga com um ou dois guindastes. Abr
 2. Resolva o que aparecer como pendente, atenção ou não atende.
 3. Clique em **Baixar PDF** e leve ao responsável técnico para revisão e assinatura.
 
-A ferramenta não contém tabelas de carga. Cole a do manual do guindaste, na configuração exata: uma linha por raio, com raio e capacidade.
+Em **Cadastro e planos** há uma biblioteca com 28 modelos de guindaste. Escolha o modelo e o contrapeso, adicione ao cadastro e confira com o manual da máquina.
+Se o seu não estiver lá, cole a tabela do manual, na configuração exata: uma linha por raio, com raio e capacidade.
 Se a tabela tiver várias lanças, comece com uma linha como `lança 11,5 17,3 21,9`. Use `-` onde não houver capacidade.
 Ela também não verifica olhais nem resistência da peça. As hipóteses saem impressas na memória de cálculo.
 
@@ -18,8 +19,9 @@ Lança, raio, passadas, solo, vento e rede elétrica nunca são reaproveitados: 
 
 Aberto como arquivo, o cadastro fica no navegador. Use **Baixar cópia do cadastro** e **Abrir arquivo** para levar a outro aparelho.
 
-`cadastros/guindastes-sany.json` traz o STC800T5 e o STC600S prontos: abra com **Abrir arquivo** e confira com o manual da máquina. As fontes e os outros manuais estão em `MANUAIS.md`.
+As fontes da biblioteca, o que falta e os outros manuais estão em `MANUAIS.md`.
 
+- `biblioteca.js`: tabelas de carga de fabricantes
 - `cadastro.js`: itens reutilizáveis
 - `calc.js`: contas e verificações
 - `desenhos.js`: vistas 3D, corte e topo

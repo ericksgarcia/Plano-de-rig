@@ -77,20 +77,24 @@ test('mudar contrapeso com a tabela do cadastro gera atenção', () => {
   assert.equal(st(calcular({ ...ex, g1_tabcfg, g1_contrapeso: '1' }), 1, 'Tabela e'), 'atencao');
 });
 
-test('cadastro SANY: tabelas legíveis e valores do manual', () => {
-  const { itens } = require('../cadastros/guindastes-sany.json');
-  const cap = (id, lanca, raio) => {
-    const d = Object.fromEntries(Object.entries(itens.find(i => i.id === id).dados).map(([k, v]) => ['g1_' + k, v]));
-    return Calc.lerTabela(d.g1_tabela, d.g1_tabun, lanca).busca(raio);
-  };
-  assert.equal(itens.length, 6);
-  for (const i of itens) for (const l of i.dados.tabela.split('\n')[0].split(' ').slice(1)) {
-    const t = Calc.lerTabela(i.dados.tabela, 'kg', Calc.num(l, false));
-    assert.ok(!t.erro && t.pts.length, i.nome + ' ' + l + ' ' + t.erro);
+test('biblioteca: toda tabela é legível e os valores são os do manual', () => {
+  const B = require('../biblioteca.js');
+  assert.equal(new Set(B.map(b => b.id)).size, B.length);
+  for (const b of B) {
+    assert.match(b.id, /^[\w-]{1,60}$/); assert.ok(b.nome.length <= 120 && b.url.startsWith('https://') && b.dados.fonte, b.id);
+    const nominal = Calc.num(b.dados.nominal, false) * 1000;
+    for (const l of b.dados.tabela.split('\n')[0].split(' ').slice(1)) {
+      const t = Calc.lerTabela(b.dados.tabela, b.dados.tabun, Calc.num(l, false));
+      assert.ok(!t.erro && t.pts.length, `${b.nome} ${l} ${t.erro}`);
+      for (const linha of b.dados.tabela.split('\n').slice(1)) { const c = t.busca(Calc.num(linha.split(' ')[0], false)); assert.ok(c === null || c === undefined || (c > 0 && c <= nominal), `${b.nome} ${l} ${linha} ${c}`); }
+    }
   }
-  assert.equal(cap('sany-stc600s-cp4-6', 17.34, 7), 18000);
-  assert.equal(cap('sany-stc600s-cp7-6', 43.5, 34), 750);
-  assert.equal(cap('sany-stc800t5-cp3', 21.9, 8), 25500);
-  assert.equal(cap('sany-stc800t5-cp15', 44.9, 38), 2000);
-  assert.equal(cap('sany-stc800t5-cp3', 21.9, 20), null);
+  const cap = (id, lanca, raio) => { const { tabela, tabun } = B.find(b => b.id === id).dados; return Calc.lerTabela(tabela, tabun, lanca).busca(raio); };
+  for (const [id, l, r, c] of [
+    ['sany-stc600s-cp4-6', 17.34, 7, 18000], ['sany-stc600s-cp7-6', 43.5, 34, 750], ['sany-stc800t5-cp3', 21.9, 8, 25500],
+    ['sany-stc800t5-cp15', 44.9, 38, 2000], ['sany-stc800t5-cp3', 21.9, 20, null], ['sany-stc1000-cp8-52', 28, 12, 17300],
+    ['xcmg-qy70k', 26.6, 10, 15200], ['liebherr-ltm-1500-8-1-cp135', 47.3, 20, 45000], ['liebherr-ltm-1250-5-1-cp88', 13.1, 3, 134000],
+    ['liebherr-ltm-1400-7-1-cp120', 36, 7, 105000], ['grove-gmk5220-cp77', 68, 24, 13200], ['grove-gmk5130-2-cp18-5', 45.99, 40, 2400],
+    ['grove-gmk4100l-cp6-3', 28.25, 22, 4600], ['grove-rt890e-cp9-9', 43.2, 34, 775], ['terex-rt-555-cp6-4', 33.53, 32, 900]
+  ]) assert.equal(cap(id, l, r), c, id);
 });

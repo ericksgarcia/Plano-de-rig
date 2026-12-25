@@ -1,14 +1,66 @@
 # Manuais e tabelas de carga
 
-Baixados em dezembro de 2026; só os dois já transcritos foram conferidos por dentro. Alguns modelos aparecem mais de uma vez, de fontes diferentes. Os PDFs pertencem aos fabricantes e não ficam neste repositório: use os links.
+Baixados em dezembro de 2026; só os que estão na biblioteca foram abertos e transcritos. Alguns modelos aparecem mais de uma vez, de fontes diferentes. Os PDFs pertencem aos fabricantes e não ficam neste repositório: use os links.
 
 A tabela que vale é a do manual da máquina que vai ao serviço, pelo número de série. Tabelas de locadoras podem ser de outra versão ou de outro contrapeso.
 
 "Texto" quer dizer que os números podem ser copiados do PDF. "Imagem" precisa ser digitado ou lido por imagem.
 
-Já transcritos em `cadastros/guindastes-sany.json`: SANY STC800T5 (contrapesos 3, 5,5, 10 e 15 t, patolas 100%) e SANY STC600S (4,6 e 7,6 t). Abra o arquivo na ferramenta com "Abrir arquivo".
+## Já na biblioteca da ferramenta
 
-No STC800T5, a base de 7,7 x 6,3 m não está no manual: veio de um plano já feito e precisa ser medida. No STC600S, a tabela vale para içamento na traseira; em 360° só com a quinta patola estendida.
+105 tabelas de 28 modelos, em `biblioteca.js`. Só lança principal com patolas 100% abertas. Jib, patola parcial e içamento sobre pneus ficam de fora.
+
+| Modelo | Contrapesos, t | Quem usa |
+|---|---|---|
+| [Grove GMK4100L](https://sistermi.com.br/wp-content/uploads/2023/07/Tabela-de-Carga-GROVE-GMK4100L-.pdf) | 4,1; 6,3; 8,5; 10,7; 12,9; 19,5; 21,7; 26,1 | Sistermi |
+| [Grove GMK5130-2](https://sistermi.com.br/wp-content/uploads/2023/07/Tabela-de-Carga-GROVE-GMK5130-2pdf.pdf) | 8,5; 11; 18,5; 21; 23,5; 40,1 | Sistermi |
+| [Grove GMK5220](https://sistermi.com.br/wp-content/uploads/2023/07/Tabela-de-Carga-GROVE-GMK5220.pdf) | 0; 11; 16; 21; 41; 51; 71; 77 | Sistermi |
+| [Grove GMK5250XL-1](https://sistermi.com.br/wp-content/uploads/2023/07/Tabela-de-Carga-GROVE-GMK5250XL-1-.pdf) | 0; 7; 16,5; 21; 26; 30,5; 35,5; 40; 45,5; 50; 65,5; 70; 80 | Sistermi |
+| [Grove RT540E](https://sistermi.com.br/wp-content/uploads/2023/07/Tabela-de-Carga-GROVE-RT540E.pdf) | 4,3 | Sistermi |
+| [Grove RT760E](https://sistermi.com.br/wp-content/uploads/2025/01/RT760E.pdf) | 5,5 | Sistermi |
+| [Grove RT765E](https://sistermi.com.br/wp-content/uploads/2023/07/Tabela-de-Carga-GROVE-RT765E.pdf) | 6,5 | Sistermi |
+| [Grove RT890E](https://sistermi.com.br/wp-content/uploads/2023/07/Tabela-de-Carga-GROVE-RT890E.pdf) | 9,9 | Sistermi |
+| [Liebherr LTM 1070-4.2](https://sistermi.com.br/wp-content/uploads/2023/07/Tabela-de-Carga-LIEBHERR-LTM1070-4.2.pdf) | 10,7; 14,5 | Sistermi |
+| [Liebherr LTM 1090-4.1](https://realguindastes.com/wp-content/uploads/2019/08/Liebherr-LTM-1090-4.1.pdf) | 5,2; 6,7; 17; 21 | Real Guindastes (tabela no site) |
+| [Liebherr LTM 1100-4.1](https://sistermi.com.br/wp-content/uploads/2023/07/Tabela-de-Carga-LIEBHERR-LTM1100-4.1.pdf) | 2,2; 8; 11,5; 22 | Sistermi |
+| [Liebherr LTM 1100-5.2](https://sistermi.com.br/wp-content/uploads/2025/01/LTM-1100-5.2.pdf) | 0; 11,5; 15; 26; 35 | Sistermi |
+| [Liebherr LTM 1130-5.1](https://sistermi.com.br/wp-content/uploads/2023/07/Tabela-de-Carga-LIEBHERR-LTM1130-5.1.pdf) | 6,6; 9; 11,2; 12,7; 22,6; 29,3; 42 | Sistermi |
+| [Liebherr LTM 1160-5.1](https://realguindastes.com/wp-content/uploads/2018/11/Liebherr-LTM-1160_5_1.pdf) | 4,6; 6,5; 10,3; 21,2; 32; 46,5 | Real Guindastes |
+| [Liebherr LTM 1220-5.2](https://sistermi.com.br/wp-content/uploads/2025/01/LTM-1220-5.2.pdf) | 0; 12; 22; 34; 44; 54; 74 | Sistermi |
+| [Liebherr LTM 1250-5.1](https://sistermi.com.br/wp-content/uploads/2023/07/Tabela-de-Carga-LIEBHERR-LTM1250-5.1.pdf) | 0; 11; 16; 36; 43; 53; 68; 88 | Sistermi e Real Guindastes |
+| [Liebherr LTM 1400-7.1](https://sistermi.com.br/wp-content/uploads/2023/07/Tabela-de-Carga-LIEBHERR-LTM1400-7.1.pdf) | 100; 120 | Sistermi |
+| [Liebherr LTM 1500-8.1](https://sistermi.com.br/wp-content/uploads/2023/07/Tabela-de-Carga-LIEBHERR-LTM1500-8.1-T84.pdf) | 75; 90; 105; 135 | Sistermi |
+| [SANY SRC350](https://sistermi.com.br/wp-content/uploads/2023/07/Tabela-de-Carga-SANY-SRC350.pdf) | não informado | Sistermi |
+| [SANY SRC550](https://sistermi.com.br/wp-content/uploads/2023/07/Tabela-de-Carga-SANY-SRC550.pdf) | não informado | Sistermi |
+| [SANY STC1000](https://sistermi.com.br/wp-content/uploads/2023/07/Tabela-de-Carga-SANY-STC1000.pdf) | 0; 8,52; 14,48; 19,46 | Sistermi |
+| [SANY STC600S](https://www.sanyglobal.com/d/file/product/crane-mobile/2017-01-05/0ac9ad3d7c2095c8c8e7e5344a1ac466.pdf) | 4,6; 7,6 | TSL (plano recebido) |
+| [SANY STC75](https://sistermi.com.br/wp-content/uploads/2023/07/Tabela-de-Carga-SANY-STC75.pdf) | não informado | Sistermi |
+| [SANY STC800T5](https://servisaguindastes.com.br/wp-content/uploads/2024/09/10-SANY-STC800T5.pdf) | 3; 5,5; 10; 15 | TSL (plano recebido) |
+| [Terex RT 555](https://sistermi.com.br/wp-content/uploads/2023/07/Tabela-de-Carga-TEREX-RT555.pdf) | 6,4 | Sistermi |
+| [XCMG QY60K](https://sistermi.com.br/downloads/xcmg_qy_60_k.pdf) | 5,5 | Sistermi |
+| [XCMG QY70K](https://sistermi.com.br/downloads/xcmg_qy_70k.pdf) | não informado | Sistermi; possível 70 t da TSL |
+| [Zoomlion QY30V](https://sistermi.com.br/wp-content/uploads/2023/07/Tabela-de-Carga-ZOOMLION-QY30V.pdf) | não informado | Sistermi |
+
+"Quem usa" vem do que as empresas publicam, não de contrato com a Vale:
+
+- TSL: o [site](https://www.transportestsl.com.br/quem-somos/) cita guindaste e munck, sem modelo. O [outro site](https://www.tslsolucoes.com.br/) cita um guindaste de 70 t, também sem modelo. O STC800T5 e o STC600 aparecem num plano feito para ela.
+- Vale: não há lista pública de guindastes próprios. A [Sistermi](https://sistermi.com.br/quem-somos/) diz atender a Vale desde os anos 1980 e publica a [frota](https://sistermi.com.br/catalogo-de-equipamentos/). A Real Guindastes [trabalha no S11D](https://www.liebherr.com/en-hk/n/real-guindastes-adds-liebherr-1000-ec-h-to-its-fleet-for-mining-infrastructure-project-in-brazil-160451-5221574).
+
+Dessas frotas, ainda faltam:
+
+- Vários modos de extensão para a mesma lança: XCMG XCA250, SANY SAC2500S.
+- Esteiras: XCMG QUY350 e QUY260, Zoomlion QUY650.
+- Zoomlion ZMC1000V, Liebherr LTM 1300 e LTM 1650-8.1, Tadano ATF 220G-5.
+- Caminhão munck: cada um tem a sua tabela, conforme o modelo e a montagem.
+- GMK5220 com 31 t e GMK5130-2 com contrapesos fora da lista.
+
+Cuidados:
+
+- No STC800T5, a base de 7,7 x 6,3 m não está no manual: veio de um plano já feito e precisa ser medida.
+- STC600S, STC75, QY60K e QY70K: em 360° só com a quinta patola estendida. QY30V: só lateral e traseira.
+- LTM 1220-5.2 com 74 t: há duas edições com valores diferentes. A biblioteca usa o menor.
+
+## Documentos
 
 | Documento | Conteúdo |
 |---|---|
@@ -115,10 +167,10 @@ No STC800T5, a base de 7,7 x 6,3 m não está no manual: veio de um plano já fe
 | [XCMG XCT35 BR](https://servisaguindastes.com.br/wp-content/uploads/2024/09/16-XCMG-XCT35_BR.pdf) | Texto |
 | [ZOOMLION QY30V](https://sistermi.com.br/wp-content/uploads/2023/07/Tabela-de-Carga-ZOOMLION-QY30V.pdf) | Imagem |
 | [ZOOMLION ZMC1000V](https://sistermi.com.br/wp-content/uploads/2024/06/Tabela-de-Carga-ZOOMLION-ZMC1000V.pdf) | Imagem |
+| [SpanSet catálogo de elevação](https://www.spanset.com/uploads/cms-files/br/catalogo-elevacao-digital-1.pdf) | Texto |
 
 ## Não baixados
 
 - [XCMG QY70K, Lopa](https://lopa.com.br/wp-content/uploads/2024/09/TABELA-DE-CARGA-XCMG-70-TON-QY70K-3-28-08-24.pdf): o certificado do site está errado. Há outra tabela do QY70K na lista, da Sistermi.
 - Tadano GR (www.tadano.com): o site recusou o acesso.
-- [Catálogo SpanSet](https://spanset.com/uploads/cms-files/br/catalogo-elevacao-digital-1.pdf): redireciona para www.spanset.com, ainda não liberado.
 

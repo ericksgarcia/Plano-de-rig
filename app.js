@@ -133,7 +133,7 @@
   }
   // Redesenha as barras sem tirar o foco de quem está digitando.
   function barras() {
-    document.querySelectorAll('.sl').forEach(e => { if (!e.contains(document.activeElement)) { const h = barra(e.dataset.z); if (e.innerHTML !== h && e._h !== h) { e.innerHTML = h; e._h = h; } } });
+    document.querySelectorAll('.sl[data-z]').forEach(e => { if (!e.contains(document.activeElement)) { const h = barra(e.dataset.z); if (e.innerHTML !== h && e._h !== h) { e.innerHTML = h; e._h = h; } } });
     if (!$('cad').hidden) painel();
   }
   function bloco(b, pre = '') {
@@ -205,7 +205,7 @@
   function painel() {
     const tot = Cad.lista().length;
     $('onde').textContent = Cad.modo() === 'conta' ? 'Guardado na sua conta. Só você vê, em qualquer aparelho.' : 'Guardado só neste navegador. Baixe uma cópia para não perder ou para usar em outro aparelho.';
-    const h = !tot ? '<p>Nada cadastrado ainda. Preencha um plano e clique em Salvar no cadastro ao lado de cada item: guindaste, amarração, dormentes, peça, cliente, responsáveis e empresa.</p>' :
+    const h = !tot ? '<p>Nada cadastrado ainda. Escolha um guindaste na biblioteca acima, ou preencha um plano e clique em Salvar no cadastro ao lado de cada item: guindaste, amarração, dormentes, peça, cliente, responsáveis e empresa.</p>' :
       ['plano', 'guindaste', 'linga', 'apoio', 'peca', 'cliente', 'equipe', 'empresa'].map(t => { const l = Cad.lista(t); return l.length ? `<h3>${Cad.TIPOS[t].varios}</h3><ul>${l.map(o => `<li><span>${esc(o.nome)}</span><div class="a">${t === 'plano' ? `<button type="button" data-abre="${o.id}">Abrir</button><button type="button" data-modelo="${o.id}">Usar como modelo</button>` : `<label class="ck"><input type="checkbox" id="pd_${o.id}" data-padrao="${o.id}"${o.padrao ? ' checked' : ''}>Usar sempre</label>`}<button type="button" data-apaga="${o.id}" aria-label="Apagar ${esc(o.nome)}">Apagar</button></div></li>`).join('')}</ul>` : ''; }).join('');
     if ($('itens')._h !== h) { const f = document.activeElement?.id; $('itens').innerHTML = h; $('itens')._h = h; if (f?.startsWith('pd_')) $(f)?.focus(); }
   }
@@ -215,6 +215,21 @@
     if (s.apaga) { const n = Cad.item(s.apaga).nome; aviso(`${n}: apagado do cadastro. Os planos já feitos não mudam.`, Cad.apagar(s.apaga)); }
   });
   $('cad').addEventListener('change', e => { const id = e.target.dataset.padrao; if (id) Cad.marcar(id, e.target.checked); });
+  // Biblioteca: tabelas de fabricante prontas. Só vira item do cadastro quando a pessoa escolhe.
+  const modelos = [...new Set(Biblioteca.map(b => b.dados.modelo))];
+  $('bib').innerHTML = `<option value="">Escolha entre ${modelos.length} modelos</option>` + modelos.map(m => `<optgroup label="${esc(m)}">${Biblioteca.filter(b => b.dados.modelo === m).map(b => `<option value="${b.id}">${esc(m)}, ${b.dados.contrapeso ? `contrapeso ${b.dados.contrapeso} t` : 'contrapeso não informado'}</option>`).join('')}</optgroup>`).join('');
+  $('bib').onchange = () => {
+    const b = Biblioteca.find(x => x.id === $('bib').value);
+    $('bibn').innerHTML = b ? `${esc(b.dados.fonte)}. ${esc(b.nota)} <a href="${esc(b.url)}" target="_blank" rel="noopener">Abrir o catálogo</a>` : 'Escolha o modelo e o contrapeso que vão ao serviço.';
+  };
+  $('bib').onchange();
+  $('bibmais').onclick = () => {
+    const b = Biblioteca.find(x => x.id === $('bib').value);
+    if (!b) return $('bib').focus();
+    if (Cad.item(b.id)) return aviso(`${b.nome}: já está no seu cadastro.`);
+    if (!Cad.salvar('guindaste', b.nome, b.dados, b.id)) return aviso('Não consegui salvar. Libere espaço no navegador ou baixe uma cópia do cadastro.');
+    aviso(`${b.nome}: adicionado. Confira os números com o manual da máquina que vai ao serviço.`);
+  };
   $('cadastro').onclick = () => { $('cad').hidden = !$('cad').hidden; if (!$('cad').hidden) { painel(); $('cad').scrollIntoView({ block: 'start' }); } };
   $('fecha').onclick = () => { $('cad').hidden = true; };
   $('copia').onclick = () => entregar('cadastro-rigging.json', new Blob([JSON.stringify(Cad.copia(), null, 2)], { type: 'application/json' }));
