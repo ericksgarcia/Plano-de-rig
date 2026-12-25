@@ -172,3 +172,28 @@ test('confirmar um valor calculado resolve a atenção', () => {
   for (const c of r.checks) if (c.conf) Object.assign(d, c.conf.v);
   r = Mapa.analisar(d); assert.equal(st(r, 1, 'Carga por patola'), 'ok'); assert.equal(st(r, 1, 'Coerência'), 'ok');
 });
+
+const Sug = require('../sugestao.js'), Bib = require('../biblioteca.js');
+test('corrente grau 8 bate com a definição do grau', () => {
+  for (const [mm, um, dois, quatro, kg] of Sug.CORRENTES) {
+    const w = Math.PI * mm * mm / 2 * 800 / 4 / 9.81 / 1000;
+    for (const [v, q] of [[um, 1], [dois, 1.4], [quatro, 2.1]]) assert.ok(v / (w * q) > .93 && v / (w * q) < 1.04, mm + ' mm ' + v);
+    perto(kg / (0.0222 * mm * mm), 1, .04);
+  }
+});
+test('buscador só indica guindaste que passa na conta completa', () => {
+  const d = { qtd: '1', peso: '10000', margem: '5', comprimento: '4', largura: '2', altura: '2,5', pega: '2,5', sobe: '2', limite: '80' };
+  const r = Sug.guindastes(d, 1, Bib, 8); assert.ok(r.lista.length > 5);
+  for (let i = 1; i < r.lista.length; i++) assert.ok(r.lista[i].nominal >= r.lista[i - 1].nominal);
+  assert.equal(new Set(r.lista.map(g => g.modelo)).size, r.lista.length);
+  for (const g of r.lista) { const x = Bib.find(b => b.id === g.id).dados, c = lerTabela(x.tabela, x.tabun, Number(g.lanca.replace(',', '.'))).busca(8); assert.ok(c * .8 >= 10500 + (Number(x.moitao) || g.nominal * 15) - 1, g.id); }
+  assert.deepEqual(Sug.guindastes({ ...d, peso: '' }, 1, Bib, 8).falta, ['peso']);
+  const longe = Sug.guindastes({ ...d, peso: '90000' }, 1, Bib, 20); assert.equal(longe.lista.length, 0); assert.ok(longe.perto < 20);
+  assert.ok(Sug.guindastes(d, 1, Bib.slice(0, 1).map(b => ({ ...b, meu: true })).concat(Bib), 8).lista[0].meu);
+});
+test('correções de um toque resolvem a verificação', () => {
+  for (const [muda, g, nome] of [[{ g1_passadas: '1' }, 1, 'Cabo do guincho'], [{ g1_passadas: '' }, 1, 'Cabo do guincho'], [{ g1_dqtd: '1' }, 1, 'Pressão'], [{ sobe: '0,4' }, 0, 'Altura para']]) {
+    const d = { ...ex, ...muda }, c = calcular(d).checks.find(c => c.g === g && c.nome.startsWith(nome)); assert.notEqual(c.status, 'ok'); assert.ok(c.conf?.fix, nome);
+    assert.equal(st(calcular({ ...d, ...c.conf.v }), g, nome), 'ok');
+  }
+});

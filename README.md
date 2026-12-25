@@ -11,6 +11,12 @@ Se o seu não estiver lá, cole a tabela do manual, na configuração exata: uma
 Se a tabela tiver várias lanças, comece com uma linha como `lança 11,5 17,3 21,9`. Use `-` onde não houver capacidade.
 Ela também não verifica olhais nem resistência da peça. As hipóteses saem impressas na memória de cálculo.
 
+## Escolher guindaste e corrente
+
+- **Achar guindaste que serve**: com peça e raio informados, lista do menor para o maior os guindastes do cadastro e da biblioteca que atendem ao limite, à altura e à folga da lança. É conta de partida, em `sugestao.js`: reserva 1,5% da capacidade nominal para moitão e cabo.
+- **Corrente grau 8 pronta**: preenche bitola, peso e capacidade. A capacidade vem da definição do grau (800 MPa, fator 4; 1,4 para duas pernas e 2,1 para três ou quatro, a 45°). Vale a plaqueta.
+- **Corrigir** nas verificações aplica o valor que resolve: passadas, dormentes ou subida.
+
 ## Mapa
 
 Em **Mover guindastes**, arraste guindastes e peça com o mouse, o dedo ou as setas do teclado (Shift anda 1 m). O raio sai da distância, e capacidade, folgas e verificações mudam na hora.

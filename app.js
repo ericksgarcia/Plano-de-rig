@@ -126,11 +126,15 @@
   const tipoDe = z => z.replace(/^(g\d_)?sel_/, ''), preDe = z => z.match(/^g\d_/)?.[0] || '';
   const doPlano = z => Object.fromEntries(Cad.TIPOS[tipoDe(z)].campos.map(k => [k, D[preDe(z) + k] || '']));
   const mudou = (z, it) => { const d = doPlano(z); return Object.keys(d).some(k => d[k] !== (it.dados[k] || '')); };
-  let nomeando = null;
+  let nomeando = null, tela = null, aba = 0, okAberto = false; const achados = {};
   function barra(z) {
     const tipo = tipoDe(z), T = Cad.TIPOS[tipo], its = Cad.lista(tipo), it = Cad.item(D[z]), dif = it && mudou(z, it);
     const tem = Object.entries(doPlano(z)).some(([k, v]) => v && !['usaman', 'tabun', 'forma'].includes(k));
     let h = `<label>${T.um} do cadastro<select id="${z}" data-sel="${z}"><option value="">${its.length ? 'Preencher à mão' : 'Nada cadastrado ainda'}</option>${its.map(o => `<option value="${esc(o.id)}"${it === o ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></label>`;
+    if (tipo === 'linga') {
+      const i = +z[1], q = tela?.guindastes[i - 1]?.carga;
+      h += `<label>Corrente grau 8 pronta<select data-cor="${z}"><option value="">Escolha a bitola</option>${[1, 2, 4].map(n => { let ok = false; return `<optgroup label="${n} perna${n > 1 ? 's' : ''}">` + Sugestao.CORRENTES.map(c => { const cap = c[Math.min(n, 3)], s = q && !ok && cap * 1000 >= q; ok ||= s; return `<option value="${c[0]}:${n}">${c[0]} mm: ${f(cap, 2)} t${s ? ' (a menor que serve)' : ''}</option>`; }).join('') + '</optgroup>'; }).join('')}</select></label>`;
+    }
     if (nomeando === z) return h + `<label>Nome no cadastro<input id="nome_${z}" value="${esc(T.nome(doPlano(z)))}" maxlength="120"></label><button type="button" class="p" data-ok="${z}">Salvar no cadastro</button><button type="button" data-cancela="${z}">Cancelar</button>`;
     if (dif) h += `<span class="n">Alterado só neste plano.</span><button type="button" data-atualiza="${z}">Atualizar cadastro</button>`;
     if (tem && (!it || dif)) h += `<button type="button" data-nomear="${z}">Salvar ${it ? 'como novo' : 'no cadastro'}</button>`;
@@ -143,21 +147,50 @@
   }
   function bloco(b, pre = '') {
     const cs = l => `<div class="c">${l.map(x => campo(x, pre)).join('')}</div>`, z = pre + 'sel_' + b.tipo;
-    let h = b.antes ? cs(b.antes) : '';
+    let h = b.antes ? cs(b.antes) : b.tipo === 'guindaste' ? buscador(+pre[1]) : '';
     if (b.tipo) {
       const it = Cad.item(D[z]);
       h += `<div class="sl" data-z="${z}">${barra(z)}</div><details id="d_${z}"${it ? '' : ' open'}><summary>Ver ou alterar dados</summary>${cs(b.cad)}${b.tipo === 'empresa' ? `<div class="c"><label>Logotipo, opcional<input type="file" id="logo" accept="image/png,image/jpeg"></label>${D.logo ? '<button type="button" id="tiralogo">Remover logotipo</button>' : ''}</div>` : ''}</details>`;
     }
     return h + (b.aqui.length ? (b.tipo ? '<h4>Neste içamento</h4>' : '') + cs(b.aqui) : '');
   }
+  // Quem não sabe que guindaste usar informa o raio e recebe os que atendem.
+  function buscador(i) {
+    const a = achados[i], p = `g${i}_`;
+    let h = `<div class="ac"><div class="li"><label>Raio que precisa, m<input id="ach_r${i}" inputmode="decimal" value="${esc(a?.r || D[p + 'rmax'] || '')}"${D.f_x ? ' readonly' : ''}></label><button type="button" data-acha="${i}">Achar guindaste que serve</button></div>`;
+    if (a) h += a.falta.length ? `<p>Antes, preencha na etapa Peça: ${esc(a.falta.join(', '))}.</p>` : a.lista.length
+      ? `<ul>${a.lista.slice(0, a.mais ? 30 : 5).map(g => `<li><span>${esc(g.meu ? g.nome : `${g.modelo}, ${f(g.nominal)} t`)}<small>${g.meu ? 'No seu cadastro. ' : ''}${isFinite(g.cp) ? `Contrapeso ${f(g.cp)} t, lança` : 'Lança'} ${g.lanca} m: ${f(g.uso)}% da capacidade a ${g.raio} m</small></span><button type="button" data-usa="${i}:${esc(g.id)}">Usar</button></li>`).join('')}</ul>${!a.mais && a.lista.length > 5 ? `<button type="button" class="ir" data-maisg="${i}">Ver mais ${a.lista.length - 5}</button>` : ''}<p class="n">Conta rápida com os catálogos da biblioteca. Reserva 1,5% da capacidade nominal para moitão e cabo. Depois de escolher, complete os dados e confira com o manual.</p>`
+      : `<p>${a.perto ? `Nenhum guindaste da lista serve a ${esc(a.r)} m. Chegando a ${f(a.perto)} m da peça, ${a.quantos > 1 ? a.quantos + ' modelos servem' : 'um modelo serve'}.` : 'Nenhum guindaste da lista serve. Aproxime o guindaste, reduza a altura ou divida a carga entre dois.'}</p>`;
+    return h + '</div>';
+  }
+  const frota = () => { const m = Cad.lista('guindaste').map(o => ({ ...o, meu: true })), ids = new Set(m.map(o => o.id)); return [...m, ...Biblioteca.filter(b => !ids.has(b.id))]; };
+  function acharGuindaste(i) {
+    const r = $('ach_r' + i).value.trim(), R = Calc.num(r, false);
+    if (!(R > 0 && R < 200)) { $('ach_r' + i).focus(); return aviso('Digite o raio em metros: a distância do centro do guindaste ao centro da peça.'); }
+    aviso(''); achados[i] = { ...Sugestao.guindastes(D, i, frota(), R, geo), r }; montar(); document.querySelector(`[data-acha="${i}"]`).focus({ preventScroll: true });
+  }
+  function usarGuindaste(i, id) {
+    const antes = { ...D }, a = achados[i].lista.find(g => g.id === id), b = Biblioteca.find(x => x.id === id), z = `g${i}_sel_guindaste`, p = `g${i}_`;
+    const it = Cad.item(id) || Cad.salvar('guindaste', b.nome, b.dados, b.id); if (!it) return aviso('Não consegui salvar. Libere espaço no navegador ou baixe uma cópia do cadastro.');
+    passo(); aplicar(D, z, it); D[p + 'lanca'] = a.lanca;
+    if (!Mapa.ativo(D)) D[p + 'rmax'] = a.raio; else if (!D.f_x) Mapa.aoRaio(D, i, Calc.num(a.raio, false));
+    delete achados[i]; montar(); $('d_' + z).open = !!$('d_' + z).querySelector('.falta');
+    aviso(`${it.nome}: escolhido com lança de ${a.lanca} m. Complete moitão, cabo e vento com o manual da máquina.`, () => { D = antes; montar(); });
+  }
+  function mostrar(n, foco) {
+    const l = [...document.querySelectorAll('#form fieldset')]; aba = Math.max(0, Math.min(n, l.length - 1));
+    l.forEach((s, i) => { s.hidden = i !== aba; }); document.querySelectorAll('#nav [data-aba]').forEach(b => { if (+b.dataset.aba === aba) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
+    if (foco) { $('nav').scrollIntoView({ block: 'start' }); const g = l[aba].querySelector('legend'); g.tabIndex = -1; g.focus({ preventScroll: true }); }
+  }
   function montar() {
-    let ns = 0; const sec = (t, dentro) => `<fieldset id="s${ns}"><legend>${++ns}. ${esc(t)}</legend><div>${dentro}</div></fieldset>`;
+    const nomes = ['Peça', 'Local', ...(D.qtd === '2' ? ['Guindaste 1', 'Guindaste 2'] : ['Guindaste']), 'Identificação do plano'];
+    let ns = 0; const sec = (t, dentro) => `<fieldset id="s${ns}"><legend>${++ns}. ${esc(t)}</legend><div>${dentro}<div class="a px">${ns > 1 ? `<button type="button" data-aba="${ns - 2}">Voltar</button>` : ''}${nomes[ns] ? `<button type="button" class="p" data-aba="${ns}">Continuar: ${nomes[ns]}</button>` : '<button type="button" class="p" data-folhas>Ver folhas e PDF</button>'}</div></div></fieldset>`;
     const abertos = new Map([...document.querySelectorAll('#form details')].map(e => [e.id, e.open]));
     $('form').innerHTML = GERAL.map(b => sec(b.t, bloco(b))).join('') +
       (D.qtd === '2' ? [1, 2] : [1]).map(i => sec('Guindaste' + (D.qtd === '2' ? ' ' + i : ''), GUIN.map((b, k) => (k ? `<h3>${esc(b.t)}</h3>` : '') + bloco(b, 'g' + i + '_')).join(''))).join('') +
       sec('Identificação do plano', DOC.map(b => `<h3>${esc(b.t)}</h3>` + bloco(b)).join(''));
     if (manter) document.querySelectorAll('#form details').forEach(e => { if (abertos.has(e.id)) e.open = abertos.get(e.id); });
-    manter = true; atualizar();
+    manter = true; mostrar(aba); atualizar();
   }
   let manter = false;
   function escolher(z, id) {
@@ -214,6 +247,8 @@
       ['plano', 'guindaste', 'linga', 'apoio', 'peca', 'cliente', 'equipe', 'empresa'].map(t => { const l = Cad.lista(t); return l.length ? `<h3>${Cad.TIPOS[t].varios}</h3><ul>${l.map(o => `<li><span>${esc(o.nome)}</span><div class="a">${t === 'plano' ? `<button type="button" data-abre="${o.id}">Abrir</button><button type="button" data-modelo="${o.id}">Usar como modelo</button>` : `<label class="ck"><input type="checkbox" id="pd_${o.id}" data-padrao="${o.id}"${o.padrao ? ' checked' : ''}>Usar sempre</label>`}<button type="button" data-apaga="${o.id}" aria-label="Apagar ${esc(o.nome)}">Apagar</button></div></li>`).join('')}</ul>` : ''; }).join('');
     if ($('itens')._h !== h) { const f = document.activeElement?.id; $('itens').innerHTML = h; $('itens')._h = h; if (f?.startsWith('pd_')) $(f)?.focus(); }
   }
+  const folhasJa = () => $('folhas-t').scrollIntoView({ block: 'start' });
+  $('nav').onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('folhas' in b.dataset) folhasJa(); else mostrar(+b.dataset.aba); };
   $('cad').addEventListener('click', e => {
     const s = e.target.dataset;
     if (s.abre) abrirPlano(s.abre); if (s.modelo) abrirPlano(s.modelo, true);
@@ -242,14 +277,14 @@
   let folhas = [], vista = 'mapa', geo = null;
   document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { vista = b.dataset.v; document.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); atualizar(); });
   $('lista').onclick = e => {
-    if (e.target.dataset.conf) { passo(); const v = JSON.parse(e.target.dataset.conf); for (const [c, x] of Object.entries(v)) if (x) D[c] = x; else delete D[c]; montar(); return aviso('Valor confirmado e gravado no plano.'); }
+    if (e.target.dataset.conf) { const antes = { ...D }, v = JSON.parse(e.target.dataset.conf); passo(); for (const [c, x] of Object.entries(v)) if (x) D[c] = x; else delete D[c]; montar(); return aviso('Valor gravado no plano.', () => { D = antes; montar(); }); }
     if (e.target.dataset.ir?.startsWith('o_')) document.querySelector('[data-v=mapa]').click();
-    const k = e.target.dataset.ir, c = k && $(k); if (c) { const d = c.closest('details'); if (d) d.open = true; c.scrollIntoView({ block: 'center' }); c.focus({ preventScroll: true }); }
+    const k = e.target.dataset.ir, c = k && $(k); if (c) { const d = c.closest('details'); if (d) d.open = true; const s = c.closest('#form fieldset'); if (s) mostrar(+s.id.slice(1)); c.scrollIntoView({ block: 'center' }); c.focus({ preventScroll: true }); }
   };
   const CONTAS = ['rmax', 'rmin', 'angulo', 'cabo', 'cmax', 'cmin', 'lanca', 'patola'];
   // leve = durante o arraste: refaz contas, mapa e verificações, e deixa formulário e folhas para o fim.
   function atualizar(leve) {
-    const r = Mapa.analisar(D), LC = innerWidth < 700 ? 480 : 1000; geo = r.geo;
+    const r = Mapa.analisar(D), LC = innerWidth < 700 ? 480 : 1000; geo = r.geo; tela = r;
     if ($('rede') && $('rede') !== document.activeElement) $('rede').value = D.rede || '';
     for (const g of r.guindastes) for (const k of CONTAS) { const e = $(`g${g.i}_${k}`), v = D[e?.id] || ''; if (e && e !== document.activeElement && e.value !== v) e.value = v; }
     $('intro').textContent = D.exemplo ? 'Exemplo fictício: arraste os guindastes para testar. Clique em Novo plano para fazer o seu.' : 'Arraste os guindastes e a peça no mapa. Raio, capacidade e folgas mudam na hora.';
@@ -258,14 +293,17 @@
     $('mover').hidden = vista !== 'mapa'; if (vista === 'mapa') painelMapa(r, leve);
     $('ver').className = 'b ' + r.veredito;
     $('vt').textContent = { falha: 'Não executar: há critério não atendido', pendente: 'Incompleto: faltam dados', atencao: 'Há pontos de atenção a resolver', ok: 'Critérios calculados atendidos' }[r.veredito];
-    $('kpi').textContent = r.guindastes.map(g => (r.dois ? `Guindaste ${g.i}: ` : '') + `${f(g.total, 0)} kg, ${f(g.pior)}% da capacidade`).join('  |  ');
+    $('kpi').textContent = r.guindastes.filter(g => g.pior).map(g => (r.dois ? `Guindaste ${g.i}: ` : '') + `${f(g.total, 0)} kg, ${f(g.pior)}% da capacidade`).join('  |  ') || (n => `${n} ${n > 1 ? 'itens pendentes' : 'item pendente'}`)(r.checks.filter(c => c.status === 'pendente').length);
     const ordem = { falha: 0, pendente: 1, atencao: 2, ok: 3 };
-    $('lista').innerHTML = [0, ...r.guindastes.map(g => g.i)].map(i => `<h3>${i ? 'Guindaste' + (r.dois ? ' ' + i : '') : 'Geral'}</h3><ul>` +
-      r.checks.filter(c => c.g === i).sort((a, b) => ordem[a.status] - ordem[b.status]).map(c => `<li class="${c.status}"><div><span>${esc(c.nome)}</span><b>${NOME[c.status]}</b></div><small>${esc(c.valor)} (${esc(c.limite)})${c.nota ? '. ' + esc(c.nota) : ''}</small>${c.k && c.status !== 'ok' && $(c.k) ? `<button type="button" class="ir" data-ir="${c.k}" aria-label="Corrigir: ${esc(c.nome)}">Ir para o campo</button>` : ''}${c.conf ? `<button type="button" class="ir cf" data-conf='${esc(JSON.stringify(c.conf.v))}'>Conferi no manual: usar ${esc(c.conf.t)}</button>` : ''}</li>`).join('') + '</ul>').join('');
+    const item = c => `<li class="${c.status}"><div><span>${esc(c.nome)}</span><b>${NOME[c.status]}</b></div><small>${esc(c.valor)} (${esc(c.limite)})${c.nota ? '. ' + esc(c.nota) : ''}</small>${c.conf ? `<button type="button" class="ir cf" data-conf='${esc(JSON.stringify(c.conf.v))}'>${c.conf.fix ? 'Corrigir' : 'Conferi no manual'}: ${c.conf.fix ? '' : 'usar '}${esc(c.conf.t)}</button>` : ''}${c.k && c.status !== 'ok' && $(c.k) ? `<button type="button" class="ir" data-ir="${c.k}" aria-label="Corrigir: ${esc(c.nome)}">Ir para o campo</button>` : ''}</li>`;
+    // Primeiro o que falta resolver; o que já atende fica recolhido.
+    const grupos = l => [0, ...r.guindastes.map(g => g.i)].map(i => { const q = l.filter(c => c.g === i); return q.length ? `<h3>${i ? 'Guindaste' + (r.dois ? ' ' + i : '') : 'Geral'}</h3><ul>${q.sort((a, b) => ordem[a.status] - ordem[b.status]).map(item).join('')}</ul>` : ''; }).join('');
+    const bons = r.checks.filter(c => c.status === 'ok');
+    $('lista').innerHTML = (grupos(r.checks.filter(c => c.status !== 'ok')) || '<p>Nada a resolver.</p>') + (bons.length ? `<details id="bons"${okAberto ? ' open' : ''}><summary>${bons.length > 1 ? bons.length + ' itens atendem' : '1 item atende'}</summary>${grupos(bons)}</details>` : '');
     if (leve) return;
     document.querySelectorAll('[data-r]').forEach(e => e.classList.toggle('falta', !e.value.trim() && !/^g\d_cmax$/.test(e.id)));
     for (const g of r.guindastes) $(`g${g.i}_cmax`).classList.toggle('falta', !g.cmax && !(g.tab && !g.rmax));
-    $('nav').innerHTML = [...document.querySelectorAll('#form fieldset')].map(s => { const n = s.querySelectorAll('.falta').length; return `<a href="#${s.id}">${esc(s.querySelector('legend').textContent.replace(/^\d+\. /, ''))}${n ? ` <b>${n} a preencher</b>` : ''}</a>`; }).join('') + '<a href="#folhas-t">Folhas e PDF</a>';
+    $('nav').innerHTML = [...document.querySelectorAll('#form fieldset')].map(s => { const n = s.querySelectorAll('.falta').length; return `<button type="button" data-aba="${s.id.slice(1)}"${+s.id.slice(1) === aba ? ' aria-current="step"' : ''}>${esc(s.querySelector('legend').textContent.replace(/^\d+\. /, ''))}${n ? ` <b>${n} a preencher</b>` : ''}</button>`; }).join('') + '<button type="button" data-folhas>Folhas e PDF</button>';
     document.querySelectorAll('#form summary').forEach(s => { const n = s.parentNode.querySelectorAll('.falta').length; s.dataset.n = n ? n + ' a preencher' : ''; });
     barras();
     folhas = gerar(D, r);
@@ -349,7 +387,7 @@
         <label>Lança, m${Calc.lancas(D[`g${g.i}_tabela`]).length ? `<select id="m_lanca${g.i}" data-lanca="${g.i}"></select>` : `<input id="m_lanca${g.i}" data-lanca="${g.i}" inputmode="decimal">`}</label>
         ${gira('m_g' + g.i, 'Girar a base')}</div></fieldset>`).join('') +
         `<fieldset class="mg"><legend>Peça</legend><p>${m.fim ? 'A linha pontilhada é o trajeto. Adicione pontos e arraste para desviar.' : 'Marque a posição final se a peça for para outro lugar.'}</p><div class="c">${gira('m_p', m.fim ? 'Girar no início' : 'Girar a peça')}${m.fim ? gira('m_f', 'Girar no final') + '<label>Percorrer o trajeto<input type="range" id="m_sim" min="0" step="1"></label>' : ''}</div>${m.fim ? '<p id="m_simt" class="st"></p>' : ''}<div class="a"><button type="button" data-fim>${m.fim ? 'Tirar posição final' : 'Marcar posição final'}</button>${m.fim ? `<button type="button" data-mais>Adicionar ponto</button>${m.via.length ? '<button type="button" data-menos>Tirar ponto</button>' : ''}` : ''}<button type="button" data-volta>Desfazer</button><button type="button" data-alinha>Alinhar de novo</button></div></fieldset>
-        <fieldset class="mg ob"><legend>O que há em volta</legend><p>Marque o que pode atrapalhar. A ferramenta mede a distância até a lança, o contrapeso, as patolas e a peça.</p><div class="a"><button type="button" data-poe="caixa">Prédio ou obstáculo</button><button type="button" data-poe="rede">Rede elétrica</button><button type="button" data-poe="vala">Vala ou talude</button></div>${m.obst.length ? `<ul>${m.obst.map(cartao).join('')}</ul>` : ''}${m.obst.some(o => o.t === 'rede') ? '<p>A distância sugerida pela tensão vem da norma americana <a href="https://www.ecfr.gov/current/title-29/subtitle-B/chapter-XVII/part-1926/subpart-CC/section-1926.1408" target="_blank" rel="noopener">OSHA 1926.1408</a>. Se a concessionária, a NR-10 ou a empresa exigir mais, digite o valor maior.</p>' : ''}</fieldset>`;
+        <details class="mg ob"${m.obst.length ? ' open' : ''}><summary>O que há em volta: prédios, rede elétrica, valas</summary><p>Marque o que pode atrapalhar. A ferramenta mede a distância até a lança, o contrapeso, as patolas e a peça.</p><div class="a"><button type="button" data-poe="caixa">Prédio ou obstáculo</button><button type="button" data-poe="rede">Rede elétrica</button><button type="button" data-poe="vala">Vala ou talude</button></div>${m.obst.length ? `<ul>${m.obst.map(cartao).join('')}</ul>` : ''}${m.obst.some(o => o.t === 'rede') ? '<p>A distância sugerida pela tensão vem da norma americana <a href="https://www.ecfr.gov/current/title-29/subtitle-B/chapter-XVII/part-1926/subpart-CC/section-1926.1408" target="_blank" rel="noopener">OSHA 1926.1408</a>. Se a concessionária, a NR-10 ou a empresa exigir mais, digite o valor maior.</p>' : ''}</details>`;
     }
     const por = (id, v) => { const e = $(id); if (e && e !== document.activeElement && e.value !== v) e.value = v; };
     for (const g of r.guindastes) {
@@ -423,7 +461,7 @@
     if ('alinha' in s) { passo(); Mapa.soltar(D); for (const g of [1, 2]) if (D[`g${g}_rmin`]) delete D[`g${g}_rmin`]; montar(); }
   });
 
-  const carregar = d => { feitos = []; sim = null; D = d; nomeando = null; manter = false; montar(); };
+  const carregar = d => { feitos = []; sim = null; D = d; nomeando = null; manter = false; aba = 0; delete achados[1]; delete achados[2]; montar(); };
   const confirmar = (t, fn) => { $('confmsg').textContent = t; $('conf').hidden = false; acao = fn; $('sim').focus(); };
   const trocar = (t, fn) => D.exemplo ? fn() : confirmar(t, fn);
 
@@ -437,6 +475,11 @@
     else timer = setTimeout(() => atualizar(), 200);
   });
   $('form').addEventListener('change', async e => {
+    if (e.target.dataset.cor && e.target.value) {
+      const z = e.target.dataset.cor, p = preDe(z), [mm, n] = e.target.value.split(':').map(Number), antes = { ...D };
+      Object.assign(D, Object.fromEntries(Object.entries(Sugestao.corrente(mm, n)).map(([k, v]) => [p + k, v]))); delete D[z]; if (n === 1) D[p + 'vao'] = '0'; montar();
+      return aviso('Corrente preenchida. Informe o comprimento da perna e confira a capacidade na plaqueta.', () => { D = antes; montar(); });
+    }
     if (e.target.dataset.sel) return escolher(e.target.dataset.sel, e.target.value);
     if (e.target.id === 'logo' && e.target.files[0]) try {
       const im = await createImageBitmap(e.target.files[0]), z = Math.min(1, 312 / im.width, 96 / im.height), c = document.createElement('canvas');
@@ -447,12 +490,18 @@
   });
   $('form').addEventListener('click', e => {
     const s = e.target.dataset;
+    if (s.aba) mostrar(+s.aba, true);
+    if ('folhas' in s) folhasJa();
+    if (s.acha) acharGuindaste(+s.acha);
+    if (s.usa) usarGuindaste(+s.usa[0], s.usa.slice(2));
+    if (s.maisg) { achados[s.maisg].mais = true; montar(); }
     if (e.target.id === 'tiralogo') { delete D.logo; montar(); }
     if (s.nomear || s.cancela) { nomeando = s.nomear || null; const z = s.nomear || s.cancela, el = document.querySelector(`.sl[data-z="${z}"]`); el.innerHTML = el._h = barra(z); (s.nomear ? $('nome_' + z) : $(z)).focus(); }
     if (s.ok) salvarItem(s.ok, $('nome_' + s.ok).value);
     if (s.atualiza) { const it = Cad.item(D[s.atualiza]); if (it) salvarItem(s.atualiza, it.nome, it.id); }
   });
-  $('form').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id.startsWith('nome_')) { e.preventDefault(); salvarItem(e.target.id.slice(5), e.target.value); } });
+  $('lista').addEventListener('toggle', e => { if (e.target.id === 'bons') okAberto = e.target.open; }, true);
+  $('form').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id.startsWith('ach_r')) { e.preventDefault(); return acharGuindaste(+e.target.id.slice(5)); } if (e.key === 'Enter' && e.target.id.startsWith('nome_')) { e.preventDefault(); salvarItem(e.target.id.slice(5), e.target.value); } });
   addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => atualizar(), 200); });
   $('sim').onclick = () => { $('conf').hidden = true; acao(); };
   $('nao').onclick = () => { $('conf').hidden = true; };

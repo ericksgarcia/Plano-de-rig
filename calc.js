@@ -62,12 +62,12 @@
     const pos = v => v > 0 ? v : null;
     const dois = d.qtd === '2';
     const checks = [];
-    // conf: valor calculado que a pessoa pode confirmar depois de olhar o manual.
+    // conf: valor pronto para um toque. Com fix, corrige o plano; sem fix, confirma algo conferido no manual.
     const add = (g, nome, status, valor, limite, nota = '', k = '', conf) => checks.push({ g, nome, status, valor, limite, nota, k, conf });
     // Compara valor <= limite; dado ausente nunca passa.
-    const cmp = (g, nome, v, lim, un, nota = '', c = 1, k = '', dica = '') =>
+    const cmp = (g, nome, v, lim, un, nota = '', c = 1, k = '', dica = '', conf) =>
       add(g, nome, v == null || lim == null ? 'pendente' : v <= lim + 1e-9 ? 'ok' : 'falha',
-        v == null ? '-' : f(v, c) + ' ' + un, lim == null ? '-' : 'até ' + f(lim, c) + ' ' + un, v != null && lim != null && v > lim + 1e-9 && dica ? dica : nota, k);
+        v == null ? '-' : f(v, c) + ' ' + un, lim == null ? '-' : 'até ' + f(lim, c) + ' ' + un, v != null && lim != null && v > lim + 1e-9 && dica ? dica : nota, k, v == null || lim == null || v > lim + 1e-9 ? conf : undefined);
 
     const peso = pos(kg('peso')), margem = n('margem');
     const pesoCalc = peso == null || margem == null ? null : peso * (1 + margem / 100);
@@ -88,7 +88,7 @@
     const destino = d.destino || null, hdest = destino === 'piso' ? 0 : destino ? n('hdest') : null;
     if (sobe == null || hdest == null) add(0, 'Altura para chegar ao destino', 'pendente', '-', 'base da peça 0,3 m acima do apoio', '', destino ? (sobe == null ? 'sobe' : 'hdest') : 'destino');
     else if (hdest > 0) add(0, 'Altura para chegar ao destino', sobe >= hdest + .3 - 1e-9 ? 'ok' : 'falha', f(sobe) + ' m', 'pelo menos ' + f(hdest + .3) + ' m',
-      sobe >= hdest + .3 - 1e-9 ? '' : 'Aumente a subida da base para ' + f(hdest + .3) + ' m.', 'sobe');
+      sobe >= hdest + .3 - 1e-9 ? '' : 'Aumente a subida da base para ' + f(hdest + .3) + ' m.', 'sobe', sobe >= hdest + .3 - 1e-9 ? undefined : { fix: 1, t: 'subir ' + f(Math.ceil((hdest + .3) * 10 - 1e-9) / 10) + ' m', v: { sobe: f(Math.ceil((hdest + .3) * 10 - 1e-9) / 10) } });
     // Área de vela: o limite do fabricante supõe até 1,2 m² por tonelada (EN 13000); acima disso, reduz pela raiz.
     const vela = comp && alt ? Math.max(comp, larg || 0) * alt * CW : null;
     const fvento = vela && peso ? Math.min(1, Math.sqrt(VELA_REF * peso / 1000 / vela)) : null;
@@ -163,9 +163,12 @@
 
       // Moitão e cabo de aço
       const capMoi = pos(N('capmoitao')), capPerna = pos(K('capperna'));
+      // Passadas que aguentam a carga contando o peso das próprias passadas.
+      const semCabo = [g.carga, g.moitao, g.pesoLinga, g.outros, g.jib], porPerna = capPerna && g.cabo != null && N('ckgm') != null ? capPerna - g.cabo * N('ckgm') : 0;
+      const np = porPerna > 0 && !semCabo.includes(null) ? Math.ceil(semCabo.reduce((a, b) => a + b, 0) / porPerna) : null;
       const noMoitao = g.total == null ? null : g.total - g.pesoCabo - g.jib - g.moitao;
       cmp(i, 'Capacidade do moitão', noMoitao == null ? null : noMoitao / 1000, capMoi, 't', '', 2, p + 'capmoitao');
-      cmp(i, 'Cabo do guincho', g.total, g.passadas && capPerna ? g.passadas * capPerna : null, 'kg', 'Passadas x capacidade por perna.', 0, p + 'passadas', g.total && capPerna ? 'Use pelo menos ' + Math.ceil(g.total / capPerna) + ' passadas.' : '');
+      cmp(i, 'Cabo do guincho', g.total, g.passadas && capPerna ? g.passadas * capPerna : null, 'kg', 'Passadas x capacidade por perna.', 0, p + 'passadas', g.total && capPerna ? 'Use pelo menos ' + (np || Math.ceil(g.total / capPerna)) + ' passadas, se o moitão permitir.' : '', np > 0 && np <= 24 ? { fix: 1, t: np + (np > 1 ? ' passadas' : ' passada'), v: { [p + 'passadas']: String(np) } } : undefined);
 
       // Lingas e manilhas
       const capL = pos(N('lcap')), angMax = pos(N('lang'));
@@ -217,7 +220,8 @@
       g.pressao = g.patola && g.area ? g.patola / g.area : null;
       add(i, 'Carga por patola', g.patola == null ? 'pendente' : g.patolaEst || pref ? 'atencao' : 'ok', f(g.patola, 0) + ' kg', 'dado do fabricante',
         pref ? 'Digitado ' + f(inf, 0) + ' kg para o raio de ' + f(pref) + ' m' + (extra ? '; corrigido para ' + f(g.rmax) + ' m' : '') + '. Confirme com o fabricante.' : g.patolaEst && g.patola != null ? 'Estimada em 75% do peso total. Confirme com o fabricante.' : '', p + 'patola', g.patola != null && (g.patolaEst || pref) ? { t: f(g.patola, 0) + ' kg', v: { [p + 'patola']: String(Math.ceil(g.patola)), [p + 'patref']: '' } } : undefined);
-      cmp(i, 'Pressão no solo', g.pressao, pos(n('solo')), 'kg/cm²', 'Supõe carga uniforme sob os dormentes.', 2, p + 'dqtd', g.patola && dc && dl && n('solo') ? 'Use ' + Math.ceil(g.patola / (n('solo') * dc * dl)) + ' dormentes deste tamanho por patola, com rigidez para distribuir.' : '');
+      const ndMin = g.patola && dc && dl && n('solo') ? Math.ceil(g.patola / (n('solo') * dc * dl)) : null;
+      cmp(i, 'Pressão no solo', g.pressao, pos(n('solo')), 'kg/cm²', 'Supõe carga uniforme sob os dormentes.', 2, p + 'dqtd', ndMin ? 'Use ' + ndMin + ' dormentes deste tamanho por patola, com rigidez para distribuir.' : '', ndMin && ndMin <= 30 ? { fix: 1, t: ndMin + ' dormentes por patola', v: { [p + 'dqtd']: String(ndMin) } } : undefined);
       const vf = pos(N('vento')); g.vlim = vf && fvento ? vf * fvento : null;
       cmp(i, 'Vento', n('ventoprev'), g.vlim, 'm/s', fvento < 1 ? 'Limite reduzido pela área da peça.' : 'Limite do fabricante.', 1, 'ventoprev', 'Espere o vento baixar.');
       return g;
