@@ -197,3 +197,21 @@ test('correções de um toque resolvem a verificação', () => {
     assert.equal(st(calcular({ ...d, ...c.conf.v }), g, nome), 'ok');
   }
 });
+
+const Campo = require('../campo.js');
+test('textos de campo saem dos dados do plano', () => {
+  const d = noMapa({ rede: 'sim', obst: ob('vala', 40, 40) }), r = Mapa.analisar(d);
+  const seq = Campo.sequencia(d, r).map(x => x.join(' ')).join(' '), ris = Campo.riscos(d, r), conf = Campo.conferencia(d, r);
+  assert.match(seq, /13\.479 kg no guindaste 1 e 6\.121 kg/); assert.match(seq, /até 1,6 m/); assert.match(seq, /carreta, a 1,2 m/); assert.match(seq, /Rede elétrica/);
+  assert.match(ris.find(x => x[0] === 'Vento')[2], /7,6 m\/s \(27 km\/h\)/); assert.ok(ris.some(x => /vala/.test(x[0]))); assert.ok(ris.some(x => /Choque/.test(x[0]))); assert.ok(!Campo.riscos(ex, calcular(ex)).some(x => /Choque|vala/.test(x[0])));
+  assert.ok(conf.length > 18); assert.ok(![seq, ...ris.flat(), ...conf.flat()].some(t => /undefined|null|NaN/.test(t)));
+  const vazio = { qtd: '1' }, rv = Mapa.analisar(vazio); for (const t of [...Campo.sequencia(vazio, rv), ...Campo.riscos(vazio, rv), ...Campo.conferencia(vazio, rv)].flat()) assert.ok(!/undefined|null|NaN/.test(t), t);
+});
+test('sentido do giro visto de cima', () => {
+  const d = { ...ex, qtd: '1' }; Object.assign(d, { g1_x: '0', g1_y: '0', p_x: '10', p_y: '0', f_x: '0', f_y: '10' }); // leste para sul (y para baixo) = horário
+  assert.equal(Campo.giro(Mapa.analisar(d).mapa, 0), 90); d.f_y = '-10'; assert.equal(Campo.giro(Mapa.analisar(d).mapa, 0), -90);
+});
+test('peça inclinada aumenta o uso conforme a altura do ponto de pega', () => {
+  const v = o => Number(calcular({ ...ex, ...o }).checks.find(c => c.g === 1 && c.nome.startsWith('Uso com')).valor.replace(' %', '').replace(',', '.'));
+  assert.ok(v({}) > 57.4 && v({}) < 58.5); assert.ok(v({ pega: '3,4' }) > v({}));
+});

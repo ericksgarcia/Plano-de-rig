@@ -1,6 +1,6 @@
 // Folhas A4 paisagem (842 x 595 pt) em SVG: servem para a prévia e para o PDF.
 (function (raiz) {
-  const { f, rad, PE_LANCA } = raiz.Calc, D3 = raiz.Desenhos;
+  const { f, rad, PE_LANCA } = raiz.Calc, D3 = raiz.Desenhos, Campo = raiz.Campo;
   const { T, L, R, C, limpa, esc, AM, CZ, cota, pronto, falta, corte, topo, iso } = D3;
   const cabe = (s, w, t) => { s = limpa(s); const m = Math.floor(w / (t * .53)); return s.length > m ? s.slice(0, Math.max(1, m - 3)) + '...' : s; };
   function quebra(s, w, t) {
@@ -26,7 +26,7 @@
   function patola(g, X, Y, W, H) {
     const q = g.dorm;
     if (!g.area || q.n > 30) return T(X + W / 2, Y + H / 2, 'Informe os dormentes para desenhar o patolamento', { a: 'middle', c: '#666' });
-    const tot = q.n * q.l, e = Math.min(W * .7 / q.c, (H - 70) / tot), x = X + (W - q.c * e) / 2, y = Y + 24;
+    const tot = q.n * q.l, e = Math.min(W * .7 / q.c, (H - 70) / tot), x = X + (W - q.c * e) / 2, y = Y + 24 + (H - 70 - tot * e) / 2;
     let s = '';
     for (let i = 0; i < q.n; i++) s += R(x, y + i * q.l * e, q.c * e, q.l * e, { f: '#e3d3b8' });
     const l = Math.min(50 * e, tot * e * .8);
@@ -74,9 +74,43 @@
   const COR = { ok: '#111', falha: '#b3261e', pendente: '#8a5a00', atencao: '#8a5a00' };
   const data = s => /^\d{4}-\d\d-\d\d$/.test(s || '') ? s.split('-').reverse().join('/') : s || '-';
 
+  // Tabela com quebra de linha e de página. cols: [título, largura, negrito].
+  function grade(cols, linhas, t, min, X, Y, FIM) {
+    const pgs = []; let s = '', y = Y; const W = cols.reduce((a, c) => a + c[1], 0);
+    const cab = () => { s = R(X, Y, W, 17, { f: AM }); let x = X; for (const [n, w] of cols) { s += T(x + 6, Y + 11.8, n, { b: 1, t: 8 }); x += w; } y = Y + 17; };
+    cab();
+    for (const l of linhas) {
+      const q = l.map((c, i) => quebra(limpa(c), cols[i][1] - 12, t)), h = Math.max(min, Math.max(...q.map(a => a.length)) * (t + 2.6) + 7);
+      if (y + h > FIM) { pgs.push(s); cab(); }
+      let x = X; q.forEach((a, i) => { s += R(x, y, cols[i][1], h, { w: .35 }); a.forEach((o, k) => { s += T(x + 6, y + t + 4.5 + k * (t + 2.6), o, { t, b: cols[i][2] }); }); x += cols[i][1]; }); y += h;
+    }
+    pgs.push(s); return pgs.map((p, i) => ({ s: p, y: i === pgs.length - 1 ? y : FIM }));
+  }
+  // Primeira folha: o que é, se passa e quanto sobra.
+  function resumo(d, r, X, Y, W, FIM) {
+    const x = X + 494, w = W - 494, [msg, cor] = VEREDITO[r.veredito]; let y = Y;
+    let s = iso(r, X, Y + 6, 480, FIM - Y - 22) + T(X, FIM - 2, 'Representação simplificada, em proporção com os dados informados.', { c: '#666', t: 6.5 });
+    const li = quebra(r.veredito === 'ok' ? 'Critérios calculados atendidos' : msg, w - 20, 12);
+    s += R(x, y, w, 16 + li.length * 15, { f: r.veredito === 'ok' ? AM : cor, w: 0 }); li.forEach((l, i) => { s += T(x + 10, y + 19 + i * 15, l, { b: 1, t: 12, c: r.veredito === 'ok' ? '#111' : '#fff' }); }); y += 34 + li.length * 15;
+    for (const g of r.guindastes) {
+      const p = 'g' + g.i + '_', u = g.pior, est = u > r.limite ? '#b3261e' : '#111', bw = w - 4, px = q => x + Math.min(q, 110) / 110 * bw;
+      s += T(x, y, cabe((r.dois ? `Guindaste ${g.i}: ` : '') + (d[p + 'modelo'] || 'Guindaste'), w, 9), { b: 1, t: 9 }) + T(x, y + 27, u == null ? '-' : f(u) + '%', { b: 1, t: 24, c: est }) +
+        T(x + 92, y + 16, `${f(g.total, 0)} kg de ${f(g.cmax, 0)} kg`, { t: 9 }) + T(x + 92, y + 28, `Raio ${f(g.rmax)} m, lança ${f(g.lanca, 2)} m`, { t: 9 });
+      s += R(x, y + 36, bw, 8, { f: '#ecece8', w: 0 }) + (u ? R(x, y + 36, px(u) - x, 8, { f: est, w: 0 }) : '');
+      if (r.limite) s += L(px(r.limite), y + 32, px(r.limite), y + 48, { w: 1.5, c: '#8a5a00' }) + T(px(r.limite), y + 56, `limite ${f(r.limite)}%`, { a: 'middle', t: 7, c: '#8a5a00' });
+      y += 76;
+    }
+    const vl = r.guindastes.map(g => g.vlim).filter(v => v), t = tabela(x, y - 6, w, 'O serviço', [['Peça', d.peca], ['Peso', d.peso ? f(r.peso, 0) : '', 'kg'], ['Destino', { piso: 'No piso', carreta: 'Sobre carreta', base: 'Sobre base ou estrutura' }[d.destino]], ['Cliente', d.cliente], ['Local', [d.local, d.area].filter(Boolean).join(', ')], ['Classificação', r.critico ? 'Içamento crítico' : 'Içamento comum'], ['Parar com vento acima de', vl.length ? f(Math.min(...vl)) : '', 'm/s'], ['Responsável técnico', d.aprovador]]);
+    s += t.s; y = t.y + 16;
+    const ruins = ['falha', 'pendente', 'atencao'].flatMap(q => r.checks.filter(c => c.status === q)), cabem = Math.max(0, Math.floor((FIM - y - 14) / 12));
+    if (ruins.length) { s += T(x, y, 'A resolver', { b: 1, t: 9 }); ruins.slice(0, ruins.length > cabem ? cabem - 1 : cabem).forEach(c => { y += 12; s += T(x, y, cabe(`${NOME[c.status]}: ${c.nome}${c.g && r.dois ? ` (guindaste ${c.g})` : ''}`, w, 7.5), { c: COR[c.status] }); }); if (ruins.length > cabem) s += T(x, y + 12, `e mais ${ruins.length - cabem + 1} na folha de verificações`); }
+    return s;
+  }
+
   function gerar(d, r) {
     const paginas = [], X = 24, W = 794, Y = 66, FIM = 528;
     const nova = (tit, corpo) => paginas.push([tit, corpo]);
+    nova('Resumo', resumo(d, r, X, Y, W, FIM));
     for (const g of r.guindastes) {
       const p = 'g' + g.i + '_', v = k => d[p + k], w = 389, x2 = X + w + 16;
       const t1 = tabela(X, Y, w, '1. Configuração do equipamento', [
@@ -102,7 +136,6 @@
       }
       nova(r.dois ? 'Guindaste ' + g.i : 'Dados do guindaste', s);
     }
-    nova('Vista isométrica', iso(r, X + 6, Y + 6, W - 12, FIM - Y - 24) + T(X, FIM - 2, 'Representação simplificada, em proporção com os dados informados.', { c: '#666', t: 6.5 }));
     nova('Vista de corte', corte(r, X + 6, Y + 6, W - 12, FIM - Y - 24) + T(X, FIM - 2, 'Geometria em escala com os dados informados' + (r.mapa.ativo ? ', cada guindaste no plano da sua lança e no raio máximo' : '') + '. Os equipamentos são representações simplificadas.', { c: '#666', t: 6.5 }));
     if (r.hdest > 0) nova('Posição final', corte(r, X + 6, Y + 6, W - 12, FIM - Y - 24, true) + T(X, FIM - 2, `Peça apoiada a ${f(r.hdest)} m do piso. Afrouxar as lingas só após conferir apoio e travamento.`, { c: '#666', t: 6.5 }));
     nova('Vista de topo', topo(r, X + 6, Y + 6, W - 12, FIM - Y - 24) + T(X, FIM - 2, r.mapa.ativo ? 'Posições em escala, tiradas do mapa. Círculos tracejados: raio máximo de trabalho.' + (r.mapa.fim ? ' Linha pontilhada: trajeto da carga.' : '') : 'Círculos tracejados: raio máximo de trabalho. Peça desenhada com a largura voltada para a lança.', { c: '#666', t: 6.5 }));
@@ -144,6 +177,13 @@
         obs.forEach((o, i) => s += T(X + cols[5] + 5, y + 9.2 + i * 8, o, { t: 6.5 })); y += h;
       }
       nova('Verificações' + (parte > 1 ? ' (cont.)' : ''), s); }
+    const varias = (tit, ps) => ps.forEach((p, i) => nova(tit + (i ? ' (cont.)' : ''), p.s));
+    varias('Sequência da operação', grade([['Nº', 34, 1], ['Etapa', 110, 1], ['O que fazer', 580], ['Feito', 70]], Campo.sequencia(d, r).map(([a, b], i) => [i + 1, a, b, '']), 8.5, 30, X, Y, FIM));
+    { const ps = grade([['Perigo', 150, 1], ['Como acontece', 200], ['Controle', 344], ['Responsável', 100]], Campo.riscos(d, r).map(l => [...l, '']), 8, 32, X, Y, FIM - 12);
+      ps[ps.length - 1].s += T(X, FIM - 2, 'Análise inicial, gerada dos dados do plano. A equipe completa no local, antes de começar.', { c: '#555', t: 7 }); varias('Análise de risco', ps); }
+    { const ps = grade([['Item', 230, 1], ['No plano', 244], ['Medido no local', 210], ['Confere', 110]], Campo.conferencia(d, r).map(l => [...l, '', 'Sim / Não']), 8, 17, X, Y, FIM - 48), u = ps[ps.length - 1];
+      u.s += T(X, u.y + 14, 'Qualquer valor diferente do plano: não içar e chamar o responsável técnico.', { b: 1, t: 8.5 });
+      ['Operador', 'Sinaleiro', 'Supervisor'].forEach((n, i) => { const x = X + i * 270; u.s += L(x, u.y + 38, x + 240, u.y + 38) + T(x, u.y + 47, n + ': nome, assinatura e hora', { t: 7, c: '#555' }); }); varias('Conferência em campo', ps); }
     { let y = Y + 12, s = '';
       const blocos = [['Antes de içar', ['Confirmar em campo o peso, o centro de gravidade e os pontos de pega da peça.', 'Confirmar a resistência e o nivelamento do solo. Patolar sempre sobre dormentes, pranchas ou chapas.', 'Inspecionar lingas, manilhas, ganchos e cabo. Retirar de uso o que estiver danificado ou sem identificação de capacidade.', 'Conferir lança, contrapeso, abertura das patolas e passadas com este plano e com a tabela do fabricante.', 'Isolar e sinalizar a área. Definir um único sinaleiro e testar a comunicação.']],
         ['Durante a operação', ['Fazer içamento de teste a poucos centímetros do piso e verificar estabilidade, freios e patolas.', 'Ninguém permanece nem passa sob a carga suspensa.', 'Parar se o vento passar do limite, se houver raio, chuva forte ou perda de comunicação.', 'Não soldar em peça suspensa pelo guindaste.', 'Perto de rede elétrica, seguir a análise específica e a NR-10.', ...(r.dois ? ['Com dois guindastes: um só comando, movimentos lentos, um movimento por vez, cabos na vertical.'] : [])]],

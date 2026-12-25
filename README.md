@@ -17,6 +17,14 @@ Ela também não verifica olhais nem resistência da peça. As hipóteses saem i
 - **Corrente grau 8 pronta**: preenche bitola, peso e capacidade. A capacidade vem da definição do grau (800 MPa, fator 4; 1,4 para duas pernas e 2,1 para três ou quatro, a 45°). Vale a plaqueta.
 - **Corrigir** nas verificações aplica o valor que resolve: passadas, dormentes ou subida.
 
+## Folhas do PDF
+
+Resumo, dados de cada guindaste, corte, posição final, topo, patolamento e amarração, curva de carga, memória de cálculo, verificações, sequência da operação, análise de risco, conferência em campo e condições gerais. Sequência, riscos e conferência são gerados em `campo.js` com os números do plano; a equipe completa no local.
+
+**Pedir os dados que faltam** monta a mensagem para o cliente ou para o dono do guindaste.
+
+Com dois guindastes, a ferramenta também verifica o uso com a peça inclinada 5°, supondo o centro de gravidade à meia altura.
+
 ## Mapa
 
 Em **Mover guindastes**, arraste guindastes e peça com o mouse, o dedo ou as setas do teclado (Shift anda 1 m). O raio sai da distância, e capacidade, folgas e verificações mudam na hora.

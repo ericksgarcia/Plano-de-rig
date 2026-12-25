@@ -95,7 +95,7 @@
       const rodaU = (o, u, v, z, q) => [[q, PR], [q * .45, CZ]].map(([k, c]) => face(arco((a, s) => [...loc(o, u + k * a, v), z + k * s]), c)).join('');
       const rodaV = (o, u, v, z, q) => [[q, PR], [q * .45, CZ]].map(([k, c]) => face(arco((a, s) => [...loc(o, u, v + k * a), z + k * s]), c)).join('');
       const AMs = [AC, AE, AM], ES = ['#666', '#222', '#444'], MA = ['#d9bd90', '#a8865a', '#c2a071'], VS = ['#c9dbe2', '#7f9daa', VI], BR = ['#fff', '#cfcfca', '#e8e8e4'];
-      let chao = '', lancas = '', corpos = [];
+      let chao = '', lancas = '', nomes = '', corpos = [];
       const piso = (ps, o) => ps.map((p, i) => { const q = ps[(i + 1) % ps.length]; return linha([...p, 0], [...q, 0], o); }).join('');
       if (m.fim) chao += face(m.peca(m.fim).map(p => [...p, 0]), '#e4e4df', 0) + piso(m.peca(m.fim), { c: '#111', w: 1, d: '5 3' });
       for (const o of m.obst) {
@@ -119,7 +119,8 @@
         const rodas = [-1.32, -.72, .28, .7].map(w => rodaU(o, w * h, la * 1.25, .55, .55)).join('');
         const tor = ordem([[prof(t, -2.35, 0), cx(t, -3, -1.7, -1.25, 1.25, 1.7, 3, ES)], [prof(t, -.2, 0), cx(t, -1.7, 1.2, -1.1, 1.1, 1.7, 2.3, AMs)], [prof(t, .95, .8), cx(t, .35, 1.55, .35, 1.25, 1.7, 3.3, VS)]]);
         const [tx, ty] = pj(o.x, o.y, 0), baixo = Math.max(...o.base.map(p => pj(...p, 0)[1])) + 16;
-        corpos.push([meio, ordem(apoios.filter(p => p[0] < meio)) + ordem(alto) + rodas + ordem(apoios.filter(p => p[0] >= meio)) + tor + T(tx, Math.max(baixo, ty), r.dois ? 'Guindaste ' + g.i : 'Guindaste', { b: 1, t: 9, a: 'middle' })]);
+        corpos.push([meio, ordem(apoios.filter(p => p[0] < meio)) + ordem(alto) + rodas + ordem(apoios.filter(p => p[0] >= meio)) + tor]);
+        { const n = r.dois ? 'Guindaste ' + g.i : 'Guindaste', y = Math.max(baixo, ty), l = n.length * 5 + 8; nomes += R(tx - l / 2, y - 9, l, 12.5, { f: '#fff', w: .6 }) + T(tx, y, n, { b: 1, t: 9, a: 'middle' }); }
         // Lança: prisma telescópico no raio em que a peça é pega.
         const an = Math.abs(raio - g.rmax) < .11 || raio >= g.lanca ? rad(g.angulo) : Math.acos(raio / g.lanca), co = Math.cos(an), se = Math.sin(an), pe = raio - g.lanca * co, ponta = PE_LANCA + g.lanca * se;
         const cd = Math.cos(t.a), sd = Math.sin(t.a), sn = -se * (cd + sd) + co > 0 ? 1 : -1, sv = cd - sd > 0 ? 1 : -1;
@@ -146,7 +147,7 @@
           ordem([.12, .3, .86].map(t => [prof(o, 0, v0 + c * t), cx(o, Math.min(lu * w * .3, lu * w * .48), Math.max(lu * w * .3, lu * w * .48), v0 + c * t - q * .7, v0 + c * t + q * .7, z0 + q * .3, z0 + q * 1.7, ES) + rodaV(o, lu * w / 2, v0 + c * t, z0 + q, q)]));
       } else pe = cx(o, -w / 2, w / 2, v0, v0 + c, z0, z0 + al, BR);
       corpos.push([prof(o, 0, m.my), pe]);
-      return chao + ordem(corpos) + lancas;
+      return chao + ordem(corpos) + lancas + nomes;
     };
     let i0 = 1e9, i1 = -1e9, j0 = 1e9, j1 = -1e9;
     const base = (x, y, z) => [(x - y) * .866, (x + y) * .5 - z];

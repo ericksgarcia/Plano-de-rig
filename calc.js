@@ -6,6 +6,7 @@
   const MEIA_LANCA = 0.5;    // m, meia seção da lança
   const PESO_LANCA = 0.1;    // peso da lança como fração da capacidade nominal, para corrigir a patola
   const CAUDA = 4.5;         // m, giro do contrapeso quando não informado
+  const INCLINA = 5;         // graus, desnível suposto da peça com dois guindastes
   const FATOR_PATOLA = 0.75; // fração do peso total numa patola, só quando falta o dado do fabricante
   const CW = 1.2;            // coeficiente de forma da peça ao vento
   const VELA_REF = 1.2;      // m²/t já previstos no limite do fabricante
@@ -83,7 +84,7 @@
     if (dois && limite > 75) add(0, 'Critério para dois guindastes', 'atencao', f(limite) + ' %', 'usual até 75 %', 'A divisão da carga muda durante o movimento.');
     if (!dois && limite > 85) add(0, 'Critério de utilização', 'atencao', f(limite) + ' %', 'usual até 85 %');
     add(0, 'Rede elétrica próxima', d.rede === 'nao' ? 'ok' : d.rede === 'sim' ? 'atencao' : 'pendente',
-      d.rede === 'nao' ? 'não há' : d.rede === 'sim' ? 'há rede' : '-', 'verificada em visita', d.rede === 'sim' ? 'Exige análise pela NR-10 antes de içar. Marque a rede no mapa para medir a distância.' : '');
+      d.rede === 'nao' ? 'não há' : d.rede === 'sim' ? 'há rede' : '-', 'verificada em visita', d.rede === 'sim' ? 'Exige análise pela NR-10 antes de içar. Marque a rede no mapa para medir a distância.' : '', 'rede');
 
     const destino = d.destino || null, hdest = destino === 'piso' ? 0 : destino ? n('hdest') : null;
     if (sobe == null || hdest == null) add(0, 'Altura para chegar ao destino', 'pendente', '-', 'base da peça 0,3 m acima do apoio', '', destino ? (sobe == null ? 'sobe' : 'hdest') : 'destino');
@@ -156,6 +157,11 @@
       g.folga = g.pior == null ? null : 100 - g.pior;
       const serve = g.total && limite && tab?.pts ? tab.pts.filter(q => g.total / q[1] * 100 <= limite) : [];
       g.rPermitido = serve.length ? serve[serve.length - 1][0] : null;
+      // Dois guindastes: com a peça inclinada, o centro de gravidade se desloca e a divisão muda.
+      if (dois && d1 && d2 && pega != null && alt && g.total && g.cmax && g.cmin) {
+        const desv = Math.abs(pega - alt / 2) * Math.sin(rad(INCLINA)), frac = Math.min(1, ((i === 1 ? d2 : d1) + desv) / (d1 + d2)), u = (g.total + pesoCalc * (frac - fr)) / Math.min(g.cmax, g.cmin) * 100;
+        add(i, 'Uso com a peça inclinada ' + INCLINA + '°', u > 100 ? 'falha' : u > limite ? 'atencao' : 'ok', f(u) + ' %', 'até ' + f(limite) + ' %', 'Supõe o centro de gravidade à meia altura da peça.');
+      }
       cmp(i, 'Utilização da capacidade', g.pior, limite, '%', 'Pior caso entre raio mínimo e máximo.', 1, p + 'cmax',
         g.total && limite ? 'Precisa de ' + f(Math.ceil(g.total / limite * 100), 0) + ' kg de capacidade.' + (g.rPermitido ? ' Nesta tabela: raio até ' + f(g.rPermitido) + ' m.' : '') : '');
       if (g.rmax && g.rmin > g.rmax) add(i, 'Raios de trabalho', 'falha', f(g.rmin) + ' m', 'mínimo até o máximo', 'Raio mínimo maior que o máximo.');

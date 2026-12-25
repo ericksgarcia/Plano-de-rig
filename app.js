@@ -247,6 +247,27 @@
       ['plano', 'guindaste', 'linga', 'apoio', 'peca', 'cliente', 'equipe', 'empresa'].map(t => { const l = Cad.lista(t); return l.length ? `<h3>${Cad.TIPOS[t].varios}</h3><ul>${l.map(o => `<li><span>${esc(o.nome)}</span><div class="a">${t === 'plano' ? `<button type="button" data-abre="${o.id}">Abrir</button><button type="button" data-modelo="${o.id}">Usar como modelo</button>` : `<label class="ck"><input type="checkbox" id="pd_${o.id}" data-padrao="${o.id}"${o.padrao ? ' checked' : ''}>Usar sempre</label>`}<button type="button" data-apaga="${o.id}" aria-label="Apagar ${esc(o.nome)}">Apagar</button></div></li>`).join('')}</ul>` : ''; }).join('');
     if ($('itens')._h !== h) { const f = document.activeElement?.id; $('itens').innerHTML = h; $('itens')._h = h; if (f?.startsWith('pd_')) $(f)?.focus(); }
   }
+  // Pedido de dados: o que falta, dito para quem tem a resposta.
+  let para = 'cliente';
+  function pedir() {
+    if (!$('ped').open) return;
+    const gs = [], dele = para === 'cliente';
+    document.querySelectorAll('#form .falta').forEach(e => {
+      const fs = e.closest('fieldset'), i = +fs.id.slice(1), h = [...fs.querySelectorAll('h3')].filter(h => h.compareDocumentPosition(e) & 4).pop();
+      if ((i < 2) !== dele || i > 1 + (D.qtd === '2' ? 2 : 1) || /^(limite|margem|ventoprev|d[12])$|_(rmax|cmax|lanca|passadas|fonte|tabun)$/.test(e.id)) return;
+      const t = fs.querySelector('legend').textContent.replace(/^\d+\. /, '') + (h ? `: ${h.textContent.toLowerCase()}` : ''), lb = e.closest('label'), aj = lb.querySelector('small')?.textContent;
+      let g = gs.find(g => g.t === t); if (!g) gs.push(g = { t, itens: [] });
+      g.itens.push(dele && Campo.CLIENTE[e.id] || lb.firstChild.textContent.trim() + (aj && !/^Digite|^Em branco/.test(aj) ? ` (${aj.charAt(0).toLowerCase() + aj.slice(1)})` : ''));
+    });
+    const m = gs.length ? Campo.pedido(D, para, gs) : dele ? 'Não falta nenhum dado do cliente.' : 'Não falta nenhum dado do guindaste.';
+    if (document.activeElement !== $('pedt')) $('pedt').value = m; linkar();
+    $('pedc').disabled = !gs.length; $('pedw').hidden = !gs.length;
+    document.querySelectorAll('[data-para]').forEach(b => b.setAttribute('aria-pressed', b.dataset.para === para));
+  }
+  const linkar = () => { $('pedw').href = 'https://wa.me/?text=' + encodeURIComponent($('pedt').value); };
+  $('ped').addEventListener('toggle', pedir); $('pedt').oninput = linkar;
+  $('ped').addEventListener('click', e => { if (e.target.dataset.para) { para = e.target.dataset.para; pedir(); } });
+  $('pedc').onclick = async () => { try { await navigator.clipboard.writeText($('pedt').value); aviso('Mensagem copiada.'); } catch { $('pedt').focus(); $('pedt').select(); aviso(document.execCommand('copy') ? 'Mensagem copiada.' : 'Mensagem selecionada: copie com o menu do aparelho.'); } };
   const folhasJa = () => $('folhas-t').scrollIntoView({ block: 'start' });
   $('nav').onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('folhas' in b.dataset) folhasJa(); else mostrar(+b.dataset.aba); };
   $('cad').addEventListener('click', e => {
@@ -305,7 +326,7 @@
     for (const g of r.guindastes) $(`g${g.i}_cmax`).classList.toggle('falta', !g.cmax && !(g.tab && !g.rmax));
     $('nav').innerHTML = [...document.querySelectorAll('#form fieldset')].map(s => { const n = s.querySelectorAll('.falta').length; return `<button type="button" data-aba="${s.id.slice(1)}"${+s.id.slice(1) === aba ? ' aria-current="step"' : ''}>${esc(s.querySelector('legend').textContent.replace(/^\d+\. /, ''))}${n ? ` <b>${n} a preencher</b>` : ''}</button>`; }).join('') + '<button type="button" data-folhas>Folhas e PDF</button>';
     document.querySelectorAll('#form summary').forEach(s => { const n = s.parentNode.querySelectorAll('.falta').length; s.dataset.n = n ? n + ' a preencher' : ''; });
-    barras();
+    barras(); pedir();
     folhas = gerar(D, r);
     $('folhas').innerHTML = folhas.join('');
     gravar('rig-plano', D);
@@ -386,7 +407,7 @@
         <label>${m.fim ? 'Raio máximo' : 'Raio'}, m<input id="m_raio${g.i}" data-raio="${g.i}" inputmode="decimal"${m.fim ? ' readonly' : ''}></label>
         <label>Lança, m${Calc.lancas(D[`g${g.i}_tabela`]).length ? `<select id="m_lanca${g.i}" data-lanca="${g.i}"></select>` : `<input id="m_lanca${g.i}" data-lanca="${g.i}" inputmode="decimal">`}</label>
         ${gira('m_g' + g.i, 'Girar a base')}</div></fieldset>`).join('') +
-        `<fieldset class="mg"><legend>Peça</legend><p>${m.fim ? 'A linha pontilhada é o trajeto. Adicione pontos e arraste para desviar.' : 'Marque a posição final se a peça for para outro lugar.'}</p><div class="c">${gira('m_p', m.fim ? 'Girar no início' : 'Girar a peça')}${m.fim ? gira('m_f', 'Girar no final') + '<label>Percorrer o trajeto<input type="range" id="m_sim" min="0" step="1"></label>' : ''}</div>${m.fim ? '<p id="m_simt" class="st"></p>' : ''}<div class="a"><button type="button" data-fim>${m.fim ? 'Tirar posição final' : 'Marcar posição final'}</button>${m.fim ? `<button type="button" data-mais>Adicionar ponto</button>${m.via.length ? '<button type="button" data-menos>Tirar ponto</button>' : ''}` : ''}<button type="button" data-volta>Desfazer</button><button type="button" data-alinha>Alinhar de novo</button></div></fieldset>
+        `<fieldset class="mg"><legend>Peça</legend><p>${m.fim ? 'A linha pontilhada é o trajeto. Adicione pontos e arraste para desviar.' : 'Marque a posição final se a peça for para outro lugar.'}</p><div class="c">${gira('m_p', m.fim ? 'Girar no início' : 'Girar a peça')}${m.fim ? gira('m_f', 'Girar no final') + '<label>Percorrer o trajeto<input type="range" id="m_sim" min="0" step="1"></label>' : ''}</div>${m.fim ? '<p id="m_simt" class="st"></p><button type="button" data-toca style="margin-bottom:12px">Reproduzir o trajeto</button>' : ''}<div class="a"><button type="button" data-fim>${m.fim ? 'Tirar posição final' : 'Marcar posição final'}</button>${m.fim ? `<button type="button" data-mais>Adicionar ponto</button>${m.via.length ? '<button type="button" data-menos>Tirar ponto</button>' : ''}` : ''}<button type="button" data-volta>Desfazer</button><button type="button" data-alinha>Alinhar de novo</button></div></fieldset>
         <details class="mg ob"${m.obst.length ? ' open' : ''}><summary>O que há em volta: prédios, rede elétrica, valas</summary><p>Marque o que pode atrapalhar. A ferramenta mede a distância até a lança, o contrapeso, as patolas e a peça.</p><div class="a"><button type="button" data-poe="caixa">Prédio ou obstáculo</button><button type="button" data-poe="rede">Rede elétrica</button><button type="button" data-poe="vala">Vala ou talude</button></div>${m.obst.length ? `<ul>${m.obst.map(cartao).join('')}</ul>` : ''}${m.obst.some(o => o.t === 'rede') ? '<p>A distância sugerida pela tensão vem da norma americana <a href="https://www.ecfr.gov/current/title-29/subtitle-B/chapter-XVII/part-1926/subpart-CC/section-1926.1408" target="_blank" rel="noopener">OSHA 1926.1408</a>. Se a concessionária, a NR-10 ou a empresa exigir mais, digite o valor maior.</p>' : ''}</details>`;
     }
     const por = (id, v) => { const e = $(id); if (e && e !== document.activeElement && e.value !== v) e.value = v; };
@@ -411,7 +432,13 @@
     por('m_p', giro(m.ini.a)); if (m.fim) por('m_f', giro(m.fim.a));
     $('mover').querySelector('[data-volta]').disabled = !feitos.length;
   }
-  let girando = null;
+  let girando = null, tocando = 0;
+  function tocar() {
+    const b = $('mover').querySelector('[data-toca]'); if (tocando) { cancelAnimationFrame(tocando); tocando = 0; b.textContent = 'Reproduzir o trajeto'; return; }
+    const n = Mapa.layout(D).poses.length - 1, dur = Math.min(12000, Math.max(4000, n * 70)), t0 = performance.now(); b.textContent = 'Parar';
+    const q = t => { const x = Math.min(1, (t - t0) / dur), bt = $('mover').querySelector('[data-toca]'); if (!bt || vista !== 'mapa' || arr) { tocando = 0; if (bt) bt.textContent = 'Reproduzir o trajeto'; return; } sim = Math.round(x * n); atualizar(true); if (x < 1) tocando = requestAnimationFrame(q); else { tocando = 0; bt.textContent = 'Reproduzir o trajeto'; } };
+    tocando = requestAnimationFrame(q);
+  }
   const mudaObst = (i, o) => { const l = Mapa.obstaculos(D); if (o) Object.assign(l[i], o); else l.splice(i, 1); if (l.length) D.obst = JSON.stringify(l); else delete D.obst; };
   // Lugar vazio do mapa para nascer um obstáculo: perto do canto, dentro da vista.
   const canto = (n, tipo) => { const W = win.LC / win.e, H = 420 / win.e; return [W * (tipo === 'rede' ? .5 : .1 + .2 * (n % 5)) - win.ox / win.e, H * { rede: .04, caixa: .16, vala: .92 }[tipo] - win.oy / win.e].map(v => Math.round(v)); };
@@ -446,6 +473,7 @@
       else { const m = Mapa.layout(D), a = m.ini.a, d = m.c + 1.5; D.f_x = Mapa.txt(m.ini.x - Math.sin(a) * d); D.f_y = Mapa.txt(m.ini.y + Math.cos(a) * d); }
       montar(); $('mover').querySelector('[data-fim]').focus();
     }
+    if ('toca' in s) tocar();
     if ('mais' in s) {
       const l = Mapa.via(D); if (l.length > 5) return aviso('O trajeto aceita até 6 pontos.');
       passo(); const p = Mapa.layout(D).poses, q = p[Mapa.layout(D).ultimo]; l.push([+q.x.toFixed(1), +q.y.toFixed(1)]); D.via = JSON.stringify(l); atualizar(); $('mover').querySelector('[data-mais]').focus(); aviso('Arraste o ponto numerado para mudar o caminho.');

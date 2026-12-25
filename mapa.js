@@ -203,7 +203,7 @@
     if (obs.length && !ativo(d)) fixar(d);
     if (obs.some(o => o.t === 'rede')) d.rede = 'sim';
     const geo = sincronizar(d), r = Calc.calcular(d, geo); r.mapa = layout(d); r.geo = geo;
-    if (obs.some(o => o.t === 'rede')) for (const c of r.checks) if (c.k === 'rede') c.nota = 'Exige análise pela NR-10 antes de içar.';
+    if (obs.some(o => o.t === 'rede')) for (const c of r.checks) if (c.nome === 'Rede elétrica próxima') c.nota = 'Exige análise pela NR-10 antes de içar.';
     if (geo) r.checks.push(...riscos(r.mapa, r));
     r.veredito = Calc.veredito(r.checks);
     return r;
