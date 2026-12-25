@@ -76,3 +76,21 @@ test('mudar contrapeso com a tabela do cadastro gera atenção', () => {
   assert.equal(calcular({ ...ex, g1_tabcfg }).veredito, 'ok');
   assert.equal(st(calcular({ ...ex, g1_tabcfg, g1_contrapeso: '1' }), 1, 'Tabela e'), 'atencao');
 });
+
+test('cadastro SANY: tabelas legíveis e valores do manual', () => {
+  const { itens } = require('../cadastros/guindastes-sany.json');
+  const cap = (id, lanca, raio) => {
+    const d = Object.fromEntries(Object.entries(itens.find(i => i.id === id).dados).map(([k, v]) => ['g1_' + k, v]));
+    return Calc.lerTabela(d.g1_tabela, d.g1_tabun, lanca).busca(raio);
+  };
+  assert.equal(itens.length, 6);
+  for (const i of itens) for (const l of i.dados.tabela.split('\n')[0].split(' ').slice(1)) {
+    const t = Calc.lerTabela(i.dados.tabela, 'kg', Calc.num(l, false));
+    assert.ok(!t.erro && t.pts.length, i.nome + ' ' + l + ' ' + t.erro);
+  }
+  assert.equal(cap('sany-stc600s-cp4-6', 17.34, 7), 18000);
+  assert.equal(cap('sany-stc600s-cp7-6', 43.5, 34), 750);
+  assert.equal(cap('sany-stc800t5-cp3', 21.9, 8), 25500);
+  assert.equal(cap('sany-stc800t5-cp15', 44.9, 38), 2000);
+  assert.equal(cap('sany-stc800t5-cp3', 21.9, 20), null);
+});

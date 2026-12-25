@@ -18,6 +18,8 @@ Lança, raio, passadas, solo, vento e rede elétrica nunca são reaproveitados: 
 
 Aberto como arquivo, o cadastro fica no navegador. Use **Baixar cópia do cadastro** e **Abrir arquivo** para levar a outro aparelho.
 
+`cadastros/guindastes-sany.json` traz o STC800T5 e o STC600S prontos: abra com **Abrir arquivo** e confira com o manual da máquina. As fontes e os outros manuais estão em `MANUAIS.md`.
+
 - `cadastro.js`: itens reutilizáveis
 - `calc.js`: contas e verificações
 - `desenhos.js`: vistas 3D, corte e topo
