@@ -4,6 +4,8 @@
   const PE_LANCA = 2.5;      // m, altura adotada do pé da lança
   const FOLGA_MOITAO = 2.0;  // m, moitão + distância mínima até a ponta da lança
   const MEIA_LANCA = 0.5;    // m, meia seção da lança
+  const PESO_LANCA = 0.1;    // peso da lança como fração da capacidade nominal, para corrigir a patola
+  const CAUDA = 4.5;         // m, giro do contrapeso quando não informado
   const FATOR_PATOLA = 0.75; // fração do peso total numa patola, só quando falta o dado do fabricante
   const CW = 1.2;            // coeficiente de forma da peça ao vento
   const VELA_REF = 1.2;      // m²/t já previstos no limite do fabricante
@@ -52,13 +54,16 @@
   // Lanças da primeira linha da tabela colada.
   const lancas = txt => { const l = String(txt || '').trim().split(/\r?\n/)[0]; return /^[a-zç]/i.test(l) ? l.split(/[\s;|]+/).slice(1).map(t => num(t, false)).filter(v => v > 0) : []; };
 
+  const veredito = l => ['falha', 'pendente', 'atencao'].find(s => l.some(c => c.status === s)) || 'ok';
+
   // geo: medidas tiradas do mapa (Mapa.geo). Sem mapa, supõe peça de frente para a lança.
   function calcular(d, geo) {
     const kg = k => num(d[k], true), n = k => num(d[k], false);
     const pos = v => v > 0 ? v : null;
     const dois = d.qtd === '2';
     const checks = [];
-    const add = (g, nome, status, valor, limite, nota = '', k = '') => checks.push({ g, nome, status, valor, limite, nota, k });
+    // conf: valor calculado que a pessoa pode confirmar depois de olhar o manual.
+    const add = (g, nome, status, valor, limite, nota = '', k = '', conf) => checks.push({ g, nome, status, valor, limite, nota, k, conf });
     // Compara valor <= limite; dado ausente nunca passa.
     const cmp = (g, nome, v, lim, un, nota = '', c = 1, k = '', dica = '') =>
       add(g, nome, v == null || lim == null ? 'pendente' : v <= lim + 1e-9 ? 'ok' : 'falha',
@@ -78,7 +83,7 @@
     if (dois && limite > 75) add(0, 'Critério para dois guindastes', 'atencao', f(limite) + ' %', 'usual até 75 %', 'A divisão da carga muda durante o movimento.');
     if (!dois && limite > 85) add(0, 'Critério de utilização', 'atencao', f(limite) + ' %', 'usual até 85 %');
     add(0, 'Rede elétrica próxima', d.rede === 'nao' ? 'ok' : d.rede === 'sim' ? 'atencao' : 'pendente',
-      d.rede === 'nao' ? 'não há' : d.rede === 'sim' ? 'há rede' : '-', 'verificada em visita', d.rede === 'sim' ? 'Exige análise pela NR-10 antes de içar.' : '');
+      d.rede === 'nao' ? 'não há' : d.rede === 'sim' ? 'há rede' : '-', 'verificada em visita', d.rede === 'sim' ? 'Exige análise pela NR-10 antes de içar. Marque a rede no mapa para medir a distância.' : '');
 
     const destino = d.destino || null, hdest = destino === 'piso' ? 0 : destino ? n('hdest') : null;
     if (sobe == null || hdest == null) add(0, 'Altura para chegar ao destino', 'pendente', '-', 'base da peça 0,3 m acima do apoio', '', destino ? (sobe == null ? 'sobe' : 'hdest') : 'destino');
@@ -113,6 +118,11 @@
       const nom = pos(N('nominal'));
       if (nom && Math.max(g.cmax || 0, g.cmin || 0) > nom * 1000 * 1.001) add(i, 'Capacidade nominal', 'falha', f(Math.max(g.cmax || 0, g.cmin || 0), 0) + ' kg', 'até ' + f(nom) + ' t', 'Capacidade acima da nominal. Confira a unidade.', p + 'cmax');
       g.bc = pos(N('bc')); g.bl = pos(N('bl'));
+
+      g.caudaEst = pos(N('cauda')) == null; g.cauda = pos(N('cauda')) ?? CAUDA;
+      const incl = n('incl'), calcar = incl == null || !g.bc || !g.bl ? null : incl * Math.hypot(g.bc, g.bl);
+      if (incl === 0) add(i, 'Nivelamento', 'ok', 'terreno plano', 'guindaste nivelado');
+      else cmp(i, 'Nivelamento', calcar, n('calco'), 'cm', calcar == null ? '' : 'Calce o lado baixo e confira o nível antes de içar. O manual diz a inclinação máxima.', 0, incl == null ? 'incl' : 'calco', 'Não há calço suficiente. Aterre, nivele o piso ou mude o guindaste de lugar.');
 
       // Linga
       g.pernas = pos(N('pernas')); g.lcomp = pos(N('lcomp')); g.vao = N('vao');
@@ -172,7 +182,7 @@
       if (g.lanca && g.rmax && g.angulo) {
         const dif = g.lanca * Math.cos(rad(g.angulo)) - g.rmax;
         add(i, 'Coerência lança, ângulo e raio', g.anguloEst || Math.abs(dif) > 2.5 ? 'atencao' : 'ok', f(g.angulo) + '°', 'conferir na tabela',
-          g.anguloEst ? 'Ângulo estimado. Informe o do manual.' : Math.abs(dif) > 2.5 ? 'A projeção da lança não bate com o raio.' : '');
+          g.anguloEst ? 'Ângulo estimado. Informe o do manual.' : Math.abs(dif) > 2.5 ? 'A projeção da lança não bate com o raio.' : '', p + 'angulo', g.anguloEst ? { t: f(g.angulo) + '°', v: { [p + 'angulo']: f(g.angulo) } } : undefined);
       } else add(i, 'Coerência lança, ângulo e raio', g.lanca && g.rmax && g.rmax >= g.lanca ? 'falha' : 'pendente', '-', 'raio menor que a lança');
       g.folgaAlt = g.ponta == null || g.gancho == null ? null : g.ponta - g.gancho - FOLGA_MOITAO;
       add(i, 'Altura livre sob a lança', g.folgaAlt == null ? 'pendente' : g.folgaAlt < 0 ? 'falha' : g.folgaAlt < 1 ? 'atencao' : 'ok',
@@ -196,26 +206,28 @@
       // Patolamento
       const inf = pos(K('patola')), pg = pos(K('pesog')), cp = N('contrapeso');
       g.patolaEst = inf == null;
-      g.patola = inf ?? (pg && cp != null && g.total ? FATOR_PATOLA * (pg + cp * 1000 + g.total) : null);
+      // Valor do fabricante para outro raio: soma o momento a mais da carga e da lança, na pior direção.
+      const pref = !g.patolaEst && N('patref'), mais = pref ? Math.max(0, g.rmax - pref) : 0;
+      const extra = !mais ? 0 : g.total && nom && g.bc && g.bl ? (g.total + PESO_LANCA * nom * 1000 / 2) * mais * Math.hypot(1 / g.bc, 1 / g.bl) / 2 : null;
+      g.patolaCorr = extra > 0;
+      g.patola = inf != null ? extra == null ? null : inf + extra : (pg && cp != null && g.total ? FATOR_PATOLA * (pg + cp * 1000 + g.total) : null);
       const nd = pos(N('dqtd')), dc = pos(N('dcomp')), dl = pos(N('dlarg'));
       g.dorm = { n: nd, c: dc, l: dl };
       g.area = nd && dc && dl ? nd * dc * dl : null;
       g.pressao = g.patola && g.area ? g.patola / g.area : null;
-      const pref = !g.patolaEst && N('patref');
       add(i, 'Carga por patola', g.patola == null ? 'pendente' : g.patolaEst || pref ? 'atencao' : 'ok', f(g.patola, 0) + ' kg', 'dado do fabricante',
-        pref ? 'O valor digitado era para o raio de ' + f(pref) + ' m. Confirme para ' + f(g.rmax) + ' m.' : g.patolaEst && g.patola != null ? 'Estimada em 75% do peso total. Confirme com o fabricante.' : '');
+        pref ? 'Digitado ' + f(inf, 0) + ' kg para o raio de ' + f(pref) + ' m' + (extra ? '; corrigido para ' + f(g.rmax) + ' m' : '') + '. Confirme com o fabricante.' : g.patolaEst && g.patola != null ? 'Estimada em 75% do peso total. Confirme com o fabricante.' : '', p + 'patola', g.patola != null && (g.patolaEst || pref) ? { t: f(g.patola, 0) + ' kg', v: { [p + 'patola']: String(Math.ceil(g.patola)), [p + 'patref']: '' } } : undefined);
       cmp(i, 'Pressão no solo', g.pressao, pos(n('solo')), 'kg/cm²', 'Supõe carga uniforme sob os dormentes.', 2, p + 'dqtd', g.patola && dc && dl && n('solo') ? 'Use ' + Math.ceil(g.patola / (n('solo') * dc * dl)) + ' dormentes deste tamanho por patola, com rigidez para distribuir.' : '');
       const vf = pos(N('vento')); g.vlim = vf && fvento ? vf * fvento : null;
       cmp(i, 'Vento', n('ventoprev'), g.vlim, 'm/s', fvento < 1 ? 'Limite reduzido pela área da peça.' : 'Limite do fabricante.', 1, 'ventoprev', 'Espere o vento baixar.');
       return g;
     });
-    const tem = s => checks.some(c => c.status === s);
     return {
       critico: dois || d.rede === 'sim' || guindastes.some(g => g.pior > 75), destino, hdest, vela, fvento, forma: d.forma || 'caixa',
       dois, peso, pesoCalc, margem, larg, alt, comp, pega, sobe, d1, d2, limite, guindastes, checks,
-      veredito: tem('falha') ? 'falha' : tem('pendente') ? 'pendente' : tem('atencao') ? 'atencao' : 'ok'
+      veredito: veredito(checks)
     };
   }
-  raiz.Calc = { calcular, config, lancas, lerTabela, num, f, rad, PE_LANCA, FOLGA_MOITAO, MEIA_LANCA, FATOR_PATOLA };
+  raiz.Calc = { calcular, veredito, config, lancas, lerTabela, num, f, rad, PE_LANCA, FOLGA_MOITAO, MEIA_LANCA, FATOR_PATOLA };
   if (typeof module !== 'undefined') module.exports = raiz.Calc;
 })(typeof window !== 'undefined' ? window : globalThis);

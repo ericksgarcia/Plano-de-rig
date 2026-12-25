@@ -105,7 +105,7 @@
     nova('Vista isométrica', iso(r, X + 6, Y + 6, W - 12, FIM - Y - 24) + T(X, FIM - 2, 'Representação simplificada, em proporção com os dados informados.', { c: '#666', t: 6.5 }));
     nova('Vista de corte', corte(r, X + 6, Y + 6, W - 12, FIM - Y - 24) + T(X, FIM - 2, 'Geometria em escala com os dados informados' + (r.mapa.ativo ? ', cada guindaste no plano da sua lança e no raio máximo' : '') + '. Os equipamentos são representações simplificadas.', { c: '#666', t: 6.5 }));
     if (r.hdest > 0) nova('Posição final', corte(r, X + 6, Y + 6, W - 12, FIM - Y - 24, true) + T(X, FIM - 2, `Peça apoiada a ${f(r.hdest)} m do piso. Afrouxar as lingas só após conferir apoio e travamento.`, { c: '#666', t: 6.5 }));
-    nova('Vista de topo', topo(r, X + 6, Y + 6, W - 12, FIM - Y - 24) + T(X, FIM - 2, r.mapa.ativo ? 'Posições em escala, tiradas do mapa. Círculos tracejados: raio máximo de trabalho.' + (r.mapa.fim ? ' Linha pontilhada: trajeto suposto da carga.' : '') : 'Círculos tracejados: raio máximo de trabalho. Peça desenhada com a largura voltada para a lança.', { c: '#666', t: 6.5 }));
+    nova('Vista de topo', topo(r, X + 6, Y + 6, W - 12, FIM - Y - 24) + T(X, FIM - 2, r.mapa.ativo ? 'Posições em escala, tiradas do mapa. Círculos tracejados: raio máximo de trabalho.' + (r.mapa.fim ? ' Linha pontilhada: trajeto da carga.' : '') : 'Círculos tracejados: raio máximo de trabalho. Peça desenhada com a largura voltada para a lança.', { c: '#666', t: 6.5 }));
     { const n = r.guindastes.length, h = (FIM - Y) / n; let s = '';
       r.guindastes.forEach((g, k) => { const y = Y + k * h; s += R(X, y, W / 2, h) + R(X + W / 2, y, W / 2, h) + T(X + 8, y + 14, (n > 1 ? 'Guindaste ' + g.i + ': patolamento' : 'Patolamento'), { b: 1 }) + T(X + W / 2 + 8, y + 14, (n > 1 ? 'Guindaste ' + g.i + ': amarração' : 'Amarração'), { b: 1 }) + patola(g, X, y, W / 2, h) + linga(g, d, X + W / 2, y, W / 2, h); });
       nova('Patolamento e amarração', s); }
@@ -124,8 +124,10 @@
         r.dois ? `Dois guindastes: carga dividida pela posição do centro de gravidade (${d.d1 || '-'} m e ${d.d2 || '-'} m), peça nivelada, cabos verticais e movimentos sincronizados.` : 'Gancho na vertical do centro de gravidade, peça nivelada e cabo vertical.',
         'Lingas de 3 ou 4 pernas: só 2 pernas contam na tração por perna, por tratar a peça como rígida.',
         'Pé da lança a 2,5 m do piso; 2,0 m reservados para moitão e limite de subida; meia seção da lança de 0,5 m. Alturas e folgas são estimativas, sem flexão da lança.',
-        'Pressão uniforme sob os dormentes, que devem ter rigidez para distribuir a carga. Solo nivelado, sem galerias, valas ou taludes próximos.',
+        'Pressão uniforme sob os dormentes, que devem ter rigidez para distribuir a carga. Guindaste nivelado. Sem galerias, valas ou taludes além dos marcados no mapa. Vala: afastamento de 2 vezes a profundidade, no mínimo 2 m.',
         'Vento: o limite do fabricante supõe até 1,2 m² de área por tonelada. Acima disso, multiplica-se por raiz(1,2 x peso / (área x 1,2)), com a peça tratada como caixa. Prevalece o manual, se for mais restritivo.',
+        ...(r.guindastes.some(g => g.patolaCorr) ? ['Carga por patola corrigida para o raio atual: soma-se o momento a mais da carga e da lança (peso suposto de 10% da capacidade nominal), na pior direção. Confirmar com o fabricante.'] : []),
+        ...(r.mapa.ativo && (r.mapa.fim || r.mapa.obst.length) ? ['Mapa: distâncias medidas ao longo do trajeto desenhado, com lança reta e sem balanço da carga. Só valem para os obstáculos marcados.' + (r.guindastes.some(g => g.caudaEst) ? ' Giro do contrapeso suposto: 4,5 m.' : '')] : []),
         'Tabela de carga: entre dois raios, usa-se a capacidade do raio maior. Içamento crítico: dois guindastes, utilização acima de 75% ou rede elétrica próxima.',
         'Não são verificados: olhais e pontos de pega, estabilidade e resistência da peça, efeitos dinâmicos além da margem adotada.']
         .reduce((yy, t, i) => { for (const l of quebra((i + 1) + '. ' + t, W, 8)) { s += T(X, yy, l, { t: 8 }); yy += 11.5; } return yy + 3.5; }, y + 16);

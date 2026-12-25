@@ -15,10 +15,15 @@ Ela também não verifica olhais nem resistência da peça. As hipóteses saem i
 
 Em **Mover guindastes**, arraste guindastes e peça com o mouse, o dedo ou as setas do teclado (Shift anda 1 m). O raio sai da distância, e capacidade, folgas e verificações mudam na hora.
 
-- **Marcar posição final**: o plano passa a usar o maior e o menor raio do trajeto. Com um guindaste, a lança gira pelo lado mais curto; com dois, a carga anda em linha reta.
+- **Marcar posição final**: o plano usa o maior e o menor raio do trajeto. **Adicionar ponto** cria um ponto que se arrasta para desviar o caminho. Entre dois pontos, um guindaste gira pelo lado mais curto; com dois, a carga anda em linha reta.
+- **Percorrer o trajeto** mostra raio e utilização em cada ponto.
 - A lista de lanças mostra a utilização de cada uma na posição atual.
-- Ao mudar o raio, ângulo, cabo e capacidade digitados à mão são apagados, porque valiam para o raio antigo. A carga por patola fica, com um aviso para confirmar.
-- O mapa não considera obstáculos, desnível nem rede elétrica.
+- **O que há em volta**: prédios, rede elétrica e valas entram no mapa com medidas. A ferramenta acusa a menor distância até lança, contrapeso, patolas e peça.
+- Ângulo, cabo e capacidade digitados à mão ficam guardados por lança e raio: somem ao afastar e voltam ao retornar.
+- A carga por patola é corrigida para o raio novo, na pior direção. Depois de conferir, use **Conferi no manual**.
+- **Inclinação do terreno**: calcula quanto calçar as patolas.
+
+O mapa só conhece o que foi marcado nele. A visita ao local continua necessária.
 
 ## Cadastro
 

@@ -6,7 +6,7 @@
     cliente: 'Cliente de exemplo', local: 'Pátio de exemplo', area: 'Área de carga', descricao: 'Içamento e carregamento de motoniveladora',
     elaborador: '', cargoelab: 'Supervisor de rigging', aprovador: '', cargoaprov: 'Eng. mecânico', crea: '', art: '',
     peca: 'Motoniveladora', peso: '18000', origem: 'fabricante', margem: '0', comprimento: '9', largura: '2,6', altura: '3,4', pega: '1,2', sobe: '1,6',
-    forma: 'rodas', destino: 'carreta', hdest: '1,2', d1: '2', d2: '4,68', limite: '75', solo: '4', ventoprev: '6', rede: 'nao', obs: '',
+    forma: 'rodas', destino: 'carreta', hdest: '1,2', d1: '2', d2: '4,68', limite: '75', solo: '4', incl: '0', ventoprev: '6', rede: 'nao', obs: '',
     ...g(1, { modelo: 'Guindaste telescópico 80 t', nominal: '80', bc: '7,7', bl: '6,3', contrapeso: '3', pesog: '', lanca: '21,9', angulo: '69,6',
       rmax: '8', rmin: '', cmax: '', cmin: '', tabun: 'kg', tabela: 'lança 17,3 21,9 26,5\n6 31000 30000 26000\n7 27000 26500 24000\n8 24000 23500 21500\n9 20500 20000 19000\n10 17500 17000 16500\n12 12500 12200 12000\n14 9300 9100 9000\n16 - 7000 6900', fonte: 'Exemplo', jib: '0', moitao: '595', capmoitao: '55', passadas: '4', capperna: '5000', cabo: '11,5', ckgm: '1,81',
       ltipo: 'Linga de corrente', ldesc: 'Ø19 mm', pernas: '2', lcomp: '12', vao: '1,78', lkgm: '7,92', lcap: '14', lang: '45', usaman: 'nao', manilha: '', outros: '0',

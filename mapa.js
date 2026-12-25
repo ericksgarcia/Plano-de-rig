@@ -1,8 +1,8 @@
 // Mapa do içamento: posições em metros (x para a direita, y para baixo) e o que sai delas: raios, folgas e setor da lança.
 (function (raiz) {
-  const num = t => (raiz.Calc || require('./calc.js')).num(t, false), rad = g => g * Math.PI / 180;
-  const CHAVES = ['p_x', 'p_y', 'p_giro', 'f_x', 'f_y', 'f_giro', ...[1, 2].flatMap(i => ['x', 'y', 'giro'].map(k => `g${i}_${k}`))];
-  const PASSOS = 24;
+  const Calc = raiz.Calc || require('./calc.js'), num = t => Calc.num(t, false), f = Calc.f, rad = g => g * Math.PI / 180;
+  const CHAVES = ['via', 'p_x', 'p_y', 'p_giro', 'f_x', 'f_y', 'f_giro', ...[1, 2].flatMap(i => ['x', 'y', 'giro'].map(k => `g${i}_${k}`))];
+  const PASSO = 0.5; // m entre duas posições conferidas no trajeto; fino para não pular um poste
   // Posição pode ser negativa, então não usa o leitor de números do formulário.
   const pos = t => { const v = typeof t === 'string' && t.trim() ? Number(t) : NaN; return Math.abs(v) <= 500 ? v : null; };
   const volta = a => Math.atan2(Math.sin(a), Math.cos(a)); // menor giro, entre -180° e 180°
@@ -10,12 +10,20 @@
   const ret = (o, u0, u1, v0, v1) => [loc(o, u0, v0), loc(o, u1, v0), loc(o, u1, v1), loc(o, u0, v1)];
   const ativo = d => pos(d.g1_x) != null && pos(d.g1_y) != null;
 
+  // Pontos do trajeto e obstáculos ficam no plano como texto JSON. Só entra o que tem a forma esperada.
+  const OBST = { caixa: 'Obstáculo', rede: 'Rede elétrica', vala: 'Vala ou talude' };
+  const lista = t => { try { const l = JSON.parse(t); return Array.isArray(l) ? l : []; } catch { return []; } };
+  const okN = v => typeof v === 'number' && Math.abs(v) <= 500;
+  const via = d => lista(d.via).filter(p => Array.isArray(p) && p.length === 2 && p.every(okN)).slice(0, 6);
+  const obstaculos = d => lista(d.obst).filter(o => o && Object.hasOwn(OBST, o.t) && okN(o.x) && okN(o.y)).slice(0, 12)
+    .map(o => ({ t: o.t, x: o.x, y: o.y, a: okN(o.a) ? o.a : 0, ...Object.fromEntries(['nome', 'w', 'c', 'h', 'req', 'kv'].map(k => [k, typeof o[k] === 'string' ? o[k].slice(0, 40) : ''])) }));
+
   function layout(d) {
     const dois = d.qtd === '2', p = k => pos(d[k]), n = (k, padrao) => num(d[k]) || padrao;
     const w = n('largura', 2.5), c = n('comprimento', 5), hy = dois ? [-n('d1', c * .3), n('d2', c * .3)] : [0];
     const ini = { x: p('p_x') ?? 0, y: p('p_y') ?? 0, a: rad(p('p_giro') ?? 0) };
     const fim = p('f_x') != null && p('f_y') != null ? { x: p('f_x'), y: p('f_y'), a: rad(p('f_giro') ?? p('p_giro') ?? 0) } : null;
-    const m = { dois, w, c, hy, my: dois ? (hy[0] + hy[1]) / 2 : 0, ini, fim, ativo: ativo(d) };
+    const m = { dois, w, c, hy, my: dois ? (hy[0] + hy[1]) / 2 : 0, ini, fim, via: fim ? via(d) : [], ativo: ativo(d) };
     m.gancho = (pose, k) => loc(pose, 0, hy[k]);
     m.peca = pose => ret(pose, -w / 2, w / 2, m.my - c / 2, m.my + c / 2);
     m.g = hy.map((_, k) => {
@@ -26,13 +34,23 @@
       g.base = ret(g, -g.bc / 2, g.bc / 2, -g.bl / 2, g.bl / 2);
       return g;
     });
-    m.poses = !fim ? [ini] : Array.from({ length: PASSOS + 1 }, (_, i) => {
-      const t = i / PASSOS, a = ini.a + volta(fim.a - ini.a) * t;
-      if (dois) return { x: ini.x + (fim.x - ini.x) * t, y: ini.y + (fim.y - ini.y) * t, a };
-      // Um guindaste: gira a lança pelo lado mais curto, variando o raio aos poucos.
-      const g = m.g[0], r0 = Math.hypot(ini.x - g.x, ini.y - g.y), r1 = Math.hypot(fim.x - g.x, fim.y - g.y);
-      const b = g.lanca + volta(Math.atan2(fim.y - g.y, fim.x - g.x) - g.lanca) * t, r = r0 + (r1 - r0) * t;
-      return { x: g.x + r * Math.cos(b), y: g.y + r * Math.sin(b), a };
+    // Trajeto: da posição inicial à final, passando pelos pontos que a pessoa marcou.
+    const pts = fim ? [ini, ...m.via.map(([x, y]) => ({ x, y })), fim] : [ini], g0 = m.g[0];
+    m.poses = [ini];
+    pts.slice(1).forEach((q, j) => {
+      const o = pts[j], r0 = Math.hypot(o.x - g0.x, o.y - g0.y), r1 = Math.hypot(q.x - g0.x, q.y - g0.y), b0 = Math.atan2(o.y - g0.y, o.x - g0.x), db = volta(Math.atan2(q.y - g0.y, q.x - g0.x) - b0);
+      const L = dois ? Math.hypot(q.x - o.x, q.y - o.y) : Math.max(r0, r1) * Math.abs(db) + Math.abs(r1 - r0), n = Math.max(16, Math.min(200, Math.ceil(L / PASSO)));
+      if (j === pts.length - 2) m.ultimo = m.poses.length + (n >> 1);
+      for (let i = 1; i <= n; i++) {
+        const t = i / n, a = ini.a + volta(fim.a - ini.a) * (j + t) / (pts.length - 1);
+        // Dois guindastes: linha reta. Um: gira a lança pelo lado mais curto de cada trecho, variando o raio aos poucos.
+        const r = r0 + (r1 - r0) * t, b = b0 + db * t;
+        m.poses.push(dois ? { x: o.x + (q.x - o.x) * t, y: o.y + (q.y - o.y) * t, a } : { x: g0.x + r * Math.cos(b), y: g0.y + r * Math.sin(b), a });
+      }
+    });
+    m.obst = obstaculos(d).map((o, i) => {
+      const W = num(o.w), C = num(o.c), H = num(o.h), R = num(o.req), e = { x: o.x, y: o.y, a: rad(o.a) }, w = o.t === 'rede' ? .2 : W || 2, c = C || (o.t === 'rede' ? 20 : 4);
+      return { ...o, ...e, i, W, C, H, R, rot: o.nome.trim() || `${OBST[o.t]} ${i + 1}`, falta: !(C > 0 && H > 0 && (o.t === 'rede' ? R > 0 : W > 0)), base: ret(e, -w / 2, w / 2, -c / 2, c / 2), faixa: o.t === 'rede' && R ? ret(e, -R, R, -c / 2 - R, c / 2 + R) : null };
     });
     return m;
   }
@@ -91,7 +109,25 @@
     const [x, y] = m.gancho(m.ini, i - 1);
     d[`g${i}_x`] = txt(x - R * Math.cos(g.lanca)); d[`g${i}_y`] = txt(y - R * Math.sin(g.lanca));
   }
-  // Leva os raios do mapa para o plano. Arredonda para o lado seguro e apaga o que só valia no raio antigo.
+  // Valores digitados que só valem para uma lança num raio. Ao mudar, saem do plano mas ficam guardados; ao voltar, reaparecem.
+  const GUARDA = ['angulo', 'cabo', 'cmax'];
+  function mudar(d, i, fn) {
+    const p = `g${i}_`, chave = () => ['lanca', 'rmax', 'contrapeso', 'bc', 'bl'].map(k => num(d[p + k]) ?? '').join('|');
+    const k0 = chave(), r0 = num(d[p + 'rmax']), v = {};
+    for (const c of GUARDA) if (d[p + c]) v[c] = d[p + c];
+    if (d[p + 'patola'] && !d[p + 'patref']) v.patola = d[p + 'patola'];
+    fn(); const k1 = chave(); if (k0 === k1) return;
+    let mem = {}; try { const o = JSON.parse(d[p + 'mem']); if (o && typeof o === 'object' && !Array.isArray(o)) mem = o; } catch { }
+    if (r0 != null && Object.keys(v).length) { delete mem[k0]; mem[k0] = v; }
+    for (const c of [...GUARDA, 'cmin']) delete d[p + c];
+    const volta = Object.hasOwn(mem, k1) && mem[k1] || {}, txt = c => typeof volta[c] === 'string' && volta[c];
+    for (const c of GUARDA) if (txt(c)) d[p + c] = volta[c];
+    if (txt('patola')) { d[p + 'patola'] = volta.patola; delete d[p + 'patref']; }
+    else if (d[p + 'patola'] && r0 != null) d[p + 'patref'] ||= dec(r0);
+    if (d[p + 'patref'] && num(d[p + 'patref']) === num(d[p + 'rmax'])) delete d[p + 'patref'];
+    const l = Object.entries(mem).slice(-40); if (l.length) d[p + 'mem'] = JSON.stringify(Object.fromEntries(l));
+  }
+  // Leva os raios do mapa para o plano, arredondando para o lado seguro.
   function sincronizar(d) {
     if (!ativo(d)) return null;
     const m = layout(d), G = geo(m);
@@ -99,21 +135,79 @@
       const p = `g${k + 1}_`, antes = num(d[p + 'rmax']);
       if (antes == null || Math.abs(antes - q.rmax) > .002) {
         const novo = dec(Math.ceil((q.rmax - .002) * 10) / 10);
-        if (num(novo) !== antes) {
-          d[p + 'rmax'] = novo;
-          for (const c of ['angulo', 'cabo', 'cmax', 'cmin']) delete d[p + c];
-          if (d[p + 'patola'] && antes != null) d[p + 'patref'] ||= dec(antes);
-        }
+        if (num(novo) !== antes) mudar(d, k + 1, () => { d[p + 'rmax'] = novo; });
       }
       if (m.fim) {
         const novo = dec(Math.max(.1, Math.floor((q.rmin + .002) * 10) / 10));
         if (d[p + 'rmin'] !== novo) { d[p + 'rmin'] = novo; delete d[p + 'cmin']; }
       }
       else if (num(d[p + 'rmin']) >= num(d[p + 'rmax'])) delete d[p + 'rmin'];
-      if (d[p + 'patref'] && num(d[p + 'patref']) === num(d[p + 'rmax'])) delete d[p + 'patref'];
     });
     return G;
   }
-  raiz.Mapa = { CHAVES, ativo, layout, geo, fixar, soltar, aoRaio, sincronizar, distancia, loc, ret, txt };
+
+  // Posição de um item arrastável: p, f, g1, g2, v0 (ponto do trajeto), o0 (obstáculo).
+  const onde = (d, k) => { const m = layout(d), i = +k.slice(1); return k[0] === 'p' ? m.ini : k[0] === 'f' ? m.fim : k[0] === 'g' ? m.g[i - 1] : k[0] === 'v' ? { x: m.via[i][0], y: m.via[i][1] } : m.obst[i]; };
+  function por(d, k, x, y) {
+    const i = +k.slice(1), X = +x.toFixed(3), Y = +y.toFixed(3);
+    if (k[0] === 'v') { const l = via(d); l[i] = [X, Y]; d.via = JSON.stringify(l); }
+    else if (k[0] === 'o') { const l = obstaculos(d); Object.assign(l[i], { x: X, y: Y }); d.obst = JSON.stringify(l); }
+    else { d[k + '_x'] = txt(X); d[k + '_y'] = txt(Y); }
+  }
+
+  // Distância de um ponto à borda de um polígono; negativa dentro dele.
+  function doPonto([x, y], P) {
+    let perto = Infinity, sep = -Infinity;
+    P.forEach((p, i) => {
+      const q = P[(i + 1) % P.length], ex = q[0] - p[0], ey = q[1] - p[1], l = Math.hypot(ex, ey), t = Math.max(0, Math.min(1, ((x - p[0]) * ex + (y - p[1]) * ey) / l / l));
+      perto = Math.min(perto, Math.hypot(x - p[0] - ex * t, y - p[1] - ey * t)); sep = Math.max(sep, ((x - p[0]) * ey - (y - p[1]) * ex) / l);
+    });
+    return sep > 0 ? perto : -perto;
+  }
+  const VALA_MIN = 2, VALA_FATOR = 2;
+  // Menor distância de guindastes, lança e carga a cada obstáculo, em todo o trajeto.
+  function riscos(m, r) {
+    return m.obst.map(o => {
+      const c = (status, valor, limite, nota = '') => ({ g: 0, nome: o.rot, status, valor, limite, nota, k: `o_${o.i}_c` });
+      if (o.falta) return c('pendente', '-', 'medidas do item', o.t === 'rede' && !o.R ? 'Informe a tensão ou a distância exigida.' : 'Preencha as medidas no mapa.');
+      const base = m.g.map((g, k) => distancia(g.base, o.base) - (r.guindastes[k].dorm.c || 140) / 200), quem = k => m.dois ? `guindaste ${k + 1}` : 'guindaste';
+      if (o.t === 'vala') {
+        const d = Math.min(...base), min = Math.max(VALA_MIN, VALA_FATOR * o.H), cai = [m.ini, m.fim].some(p => p && distancia(m.peca(p), o.base) < 0);
+        return c(d < 0 || cai ? 'falha' : d < min ? 'atencao' : 'ok', f(d) + ' m', `${f(min)} m ou mais até os dormentes`, cai ? 'A peça está apoiada em cima da vala.' : d < min ? `Afaste o ${quem(base.indexOf(d))} ou tenha laudo do solo que permita menos.` : 'Critério: 2 vezes a profundidade e no mínimo 2 m.');
+      }
+      if (r.sobe == null || !r.alt || r.guindastes.some(g => !g.lanca || !g.rmax)) return c('pendente', '-', 'distância da lança e da carga', 'Informe lança, raio, altura da peça e subida.');
+      const rede = o.t === 'rede', H = o.H, l = [];
+      // Na rede, passar por cima não conta como folga: só vale a distância de lado ou por baixo do cabo.
+      const vao = (dxy, z) => rede ? Math.hypot(Math.max(0, dxy), Math.max(0, H - z)) : dxy > 0 || z > H ? Math.hypot(Math.max(0, dxy), Math.max(0, z - H)) : dxy;
+      m.g.forEach((g, k) => {
+        const q = r.guindastes[k], centro = doPonto([g.x, g.y], o.base);
+        if (!rede) { l.push([base[k], `patolas do ${quem(k)}`]); if (H > 1) l.push([centro - q.cauda, `contrapeso do ${quem(k)} ao girar`]); }
+        for (const p of m.poses) {
+          const [x, y] = m.gancho(p, k), R = Math.hypot(x - g.x, y - g.y), b = Math.atan2(y - g.y, x - g.x), a = !q.anguloEst && Math.abs(R - q.rmax) < .11 ? rad(q.angulo) : R < q.lanca ? Math.acos(R / q.lanca) : 0;
+          const n = Math.ceil(q.lanca / PASSO);
+          for (let i = 0; i <= n; i++) { const s = q.lanca * i / n, u = R - q.lanca * Math.cos(a) + s * Math.cos(a); l.push([vao(doPonto([g.x + u * Math.cos(b), g.y + u * Math.sin(b)], o.base), Calc.PE_LANCA + s * Math.sin(a) + (rede ? .5 : -.5)) - Calc.MEIA_LANCA * (rede ? 1 : 0), `lança do ${quem(k)}`]); }
+        }
+      });
+      m.poses.forEach((p, i) => { const ponta = !i || i === m.poses.length - 1; l.push([vao(distancia(m.peca(p), o.base), rede ? r.sobe + r.alt : ponta ? 0 : r.sobe), ponta && !rede ? 'peça apoiada' : 'peça no trajeto']); });
+      const [v, oque] = l.reduce((a, b) => b[0] < a[0] ? b : a), onde = `Ponto mais próximo: ${oque}.`;
+      if (rede) {
+        const giro = Math.min(...m.g.map((g, k) => doPonto([g.x, g.y], o.base) - r.guindastes[k].rmax - Calc.MEIA_LANCA));
+        return c(v < o.R ? 'falha' : giro < o.R ? 'atencao' : 'ok', f(Math.floor(v * 10) / 10) + ' m', `pelo menos ${f(o.R)} m`, onde + (v < o.R ? ' Afaste ou peça o desligamento.' : giro < o.R ? ' Se a lança girar para o lado da rede, passa do limite: trave o giro.' : ''));
+      }
+      return c(v < 0 ? 'falha' : v < 1 ? 'atencao' : 'ok', f(Math.floor(v * 10) / 10) + ' m', '1 m ou mais', onde + (v < 0 ? ' Bate no obstáculo.' : ''));
+    });
+  }
+  // Ponto único de cálculo da tela: mapa, contas e obstáculos.
+  function analisar(d) {
+    const obs = obstaculos(d);
+    if (obs.length && !ativo(d)) fixar(d);
+    if (obs.some(o => o.t === 'rede')) d.rede = 'sim';
+    const geo = sincronizar(d), r = Calc.calcular(d, geo); r.mapa = layout(d); r.geo = geo;
+    if (obs.some(o => o.t === 'rede')) for (const c of r.checks) if (c.k === 'rede') c.nota = 'Exige análise pela NR-10 antes de içar.';
+    if (geo) r.checks.push(...riscos(r.mapa, r));
+    r.veredito = Calc.veredito(r.checks);
+    return r;
+  }
+  raiz.Mapa = { CHAVES, OBST, via, obstaculos, mudar, onde, por, riscos, analisar, ativo, layout, geo, fixar, soltar, aoRaio, sincronizar, distancia, loc, ret, txt };
   if (typeof module !== 'undefined') module.exports = raiz.Mapa;
 })(typeof window !== 'undefined' ? window : globalThis);

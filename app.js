@@ -22,6 +22,8 @@
       ['d2', 'Do centro de gravidade ao gancho 2', 'm', 'Medida na horizontal', 0, 2]] },
     { t: 'Local', aqui: [
       ['solo', 'Resistência do solo', 'kg/cm²', 'Laudo ou ensaio do terreno'],
+      ['incl', 'Inclinação do terreno', '%', 'Plano: 0. Desce 10 cm em 2 m: 5'],
+      ['calco', 'Calço disponível por patola', 'cm', 'Só se o terreno for inclinado', 1],
       ['ventoprev', 'Vento previsto', 'm/s', 'km/h dividido por 3,6'],
       ['rede', 'Há rede elétrica próxima?', SN],
       ['limite', 'Limite de utilização adotado', '%', 'Usual: até 75 com dois guindastes, até 85 com um']] }];
@@ -42,6 +44,7 @@
       ['capperna', 'Capacidade por perna de cabo', 'kg'],
       ['ckgm', 'Peso do cabo', 'kg/m'],
       ['pesog', 'Peso do guindaste sem contrapeso', 'kg', 'Só para estimar a patola', 1],
+      ['cauda', 'Raio de giro do contrapeso', 'm', 'Em branco: 4,5', 1],
       ['operador', 'Operador', 'txt', '', 1]], aqui: [
       ['lanca', 'Comprimento da lança', 'm'],
       ['angulo', 'Ângulo da lança', 'graus', 'Em branco: estimado', 1],
@@ -93,7 +96,7 @@
   const branco = () => ({ exemplo: false, qtd: '1', forma: 'caixa', g1_tabun: 'kg', g2_tabun: 'kg', revisao: '0', data: hoje(), limite: '80', g1_usaman: 'sim', g2_usaman: 'sim' });
   const doExemplo = () => ({ ...Exemplo, data: hoje() });
   // Só aceita textos de chaves conhecidas, venham de arquivo ou do navegador.
-  const chaves = new Set(['logo', 'pid', 'g1_patref', 'g2_patref', ...Mapa.CHAVES, ...[...GERAL, ...DOC].flatMap(b => [...(b.antes || []), ...(b.cad || []), ...b.aqui].map(c => c[0]).concat(b.tipo ? 'sel_' + b.tipo : [])), ...[1, 2].flatMap(i => ['tabcfg', ...GUIN.flatMap(b => [...b.cad, ...b.aqui].map(c => c[0]).concat('sel_' + b.tipo))].map(k => 'g' + i + '_' + k))]);
+  const chaves = new Set(['logo', 'pid', 'obst', ...[1, 2].flatMap(i => [`g${i}_patref`, `g${i}_mem`]), ...Mapa.CHAVES, ...[...GERAL, ...DOC].flatMap(b => [...(b.antes || []), ...(b.cad || []), ...b.aqui].map(c => c[0]).concat(b.tipo ? 'sel_' + b.tipo : [])), ...[1, 2].flatMap(i => ['tabcfg', ...GUIN.flatMap(b => [...b.cad, ...b.aqui].map(c => c[0]).concat('sel_' + b.tipo))].map(k => 'g' + i + '_' + k))]);
   const aceita = o => { if (!o || typeof o !== 'object' || !('qtd' in o)) return null; const r = { exemplo: o.exemplo === true }; for (const k of chaves) if (typeof o[k] === 'string') r[k] = o[k]; if (r.qtd !== '2') r.qtd = '1'; return r; };
   const ler = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
   const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
@@ -198,10 +201,10 @@
     trocar(modelo ? 'Um plano novo, copiado deste, vai substituir o que está na tela.' : 'O plano salvo vai substituir o que está na tela.', () => {
       const d = { ...it.dados, exemplo: false }, e = Cad.item(d.sel_empresa); if (e?.dados.logo) d.logo = e.dados.logo;
       // Solo, vento e rede dependem do dia e do lugar: sempre conferidos de novo.
-      if (modelo) { for (const k of ['numero', 'art', 'solo', 'ventoprev', 'rede', 'obs']) delete d[k]; d.revisao = '0'; d.data = hoje(); }
+      if (modelo) { for (const k of ['numero', 'art', 'solo', 'ventoprev', 'rede', 'incl', 'calco', 'obst', 'obs']) delete d[k]; d.revisao = '0'; d.data = hoje(); }
       if (modelo) delete d.pid; else d.pid = it.id;
       $('cad').hidden = true; carregar(d); scrollTo(0, 0);
-      aviso(modelo ? 'Plano copiado. Informe de novo número, solo, vento e rede elétrica.' : 'Plano aberto.');
+      aviso(modelo ? 'Plano copiado. Informe de novo número, solo, inclinação, vento, rede elétrica e obstáculos.' : 'Plano aberto.');
     });
   }
   function painel() {
@@ -238,12 +241,16 @@
   $('guardar').onclick = salvarPlano;
   let folhas = [], vista = 'mapa', geo = null;
   document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { vista = b.dataset.v; document.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); atualizar(); });
-  $('lista').onclick = e => { const k = e.target.dataset.ir, c = k && $(k); if (c) { const d = c.closest('details'); if (d) d.open = true; c.scrollIntoView({ block: 'center' }); c.focus({ preventScroll: true }); } };
-  const CONTAS = ['rmax', 'rmin', 'angulo', 'cabo', 'cmax', 'cmin', 'lanca'];
+  $('lista').onclick = e => {
+    if (e.target.dataset.conf) { passo(); const v = JSON.parse(e.target.dataset.conf); for (const [c, x] of Object.entries(v)) if (x) D[c] = x; else delete D[c]; montar(); return aviso('Valor confirmado e gravado no plano.'); }
+    if (e.target.dataset.ir?.startsWith('o_')) document.querySelector('[data-v=mapa]').click();
+    const k = e.target.dataset.ir, c = k && $(k); if (c) { const d = c.closest('details'); if (d) d.open = true; c.scrollIntoView({ block: 'center' }); c.focus({ preventScroll: true }); }
+  };
+  const CONTAS = ['rmax', 'rmin', 'angulo', 'cabo', 'cmax', 'cmin', 'lanca', 'patola'];
   // leve = durante o arraste: refaz contas, mapa e verificações, e deixa formulário e folhas para o fim.
   function atualizar(leve) {
-    geo = Mapa.sincronizar(D);
-    const r = calcular(D, geo), LC = innerWidth < 700 ? 480 : 1000; r.mapa = Mapa.layout(D);
+    const r = Mapa.analisar(D), LC = innerWidth < 700 ? 480 : 1000; geo = r.geo;
+    if ($('rede') && $('rede') !== document.activeElement) $('rede').value = D.rede || '';
     for (const g of r.guindastes) for (const k of CONTAS) { const e = $(`g${g.i}_${k}`), v = D[e?.id] || ''; if (e && e !== document.activeElement && e.value !== v) e.value = v; }
     $('intro').textContent = D.exemplo ? 'Exemplo fictício: arraste os guindastes para testar. Clique em Novo plano para fazer o seu.' : 'Arraste os guindastes e a peça no mapa. Raio, capacidade e folgas mudam na hora.';
     if (vista === 'mapa') desenharMapa(r, LC, leve);
@@ -254,7 +261,7 @@
     $('kpi').textContent = r.guindastes.map(g => (r.dois ? `Guindaste ${g.i}: ` : '') + `${f(g.total, 0)} kg, ${f(g.pior)}% da capacidade`).join('  |  ');
     const ordem = { falha: 0, pendente: 1, atencao: 2, ok: 3 };
     $('lista').innerHTML = [0, ...r.guindastes.map(g => g.i)].map(i => `<h3>${i ? 'Guindaste' + (r.dois ? ' ' + i : '') : 'Geral'}</h3><ul>` +
-      r.checks.filter(c => c.g === i).sort((a, b) => ordem[a.status] - ordem[b.status]).map(c => `<li class="${c.status}"><div><span>${esc(c.nome)}</span><b>${NOME[c.status]}</b></div><small>${esc(c.valor)} (${esc(c.limite)})${c.nota ? '. ' + esc(c.nota) : ''}</small>${c.k && c.status !== 'ok' && $(c.k) ? `<button type="button" class="ir" data-ir="${c.k}" aria-label="Corrigir: ${esc(c.nome)}">Ir para o campo</button>` : ''}</li>`).join('') + '</ul>').join('');
+      r.checks.filter(c => c.g === i).sort((a, b) => ordem[a.status] - ordem[b.status]).map(c => `<li class="${c.status}"><div><span>${esc(c.nome)}</span><b>${NOME[c.status]}</b></div><small>${esc(c.valor)} (${esc(c.limite)})${c.nota ? '. ' + esc(c.nota) : ''}</small>${c.k && c.status !== 'ok' && $(c.k) ? `<button type="button" class="ir" data-ir="${c.k}" aria-label="Corrigir: ${esc(c.nome)}">Ir para o campo</button>` : ''}${c.conf ? `<button type="button" class="ir cf" data-conf='${esc(JSON.stringify(c.conf.v))}'>Conferi no manual: usar ${esc(c.conf.t)}</button>` : ''}</li>`).join('') + '</ul>').join('');
     if (leve) return;
     document.querySelectorAll('[data-r]').forEach(e => e.classList.toggle('falta', !e.value.trim() && !/^g\d_cmax$/.test(e.id)));
     for (const g of r.guindastes) $(`g${g.i}_cmax`).classList.toggle('falta', !g.cmax && !(g.tab && !g.rmax));
@@ -272,26 +279,27 @@
   const ALVOS = { p: 'Peça', f: 'Posição final da peça', g1: 'Guindaste 1', g2: 'Guindaste 2' };
   function desenharMapa(r, LC, leve) {
     if (!leve || !win || win.LC !== LC) win = { LC, ...Desenhos.janela(r, 0, 0, LC, 420, 4, false) };
-    const des = topo(r, 0, 0, LC, 420, { mapa: win, t: LC < 700 ? 15 : 12 });
+    const des = topo(r, 0, 0, LC, 420, { mapa: win, t: LC < 700 ? 15 : 12, sim: sim == null ? null : r.mapa.poses[sim] });
     // Durante o arraste só o desenho muda: trocar a área tocada interromperia o gesto no celular.
     if (leve && $('mapa-d')) { $('mapa-d').innerHTML = des; return; }
     const m = r.mapa, pj = l => l.map(p => [win.ox + p[0] * win.e, win.oy + p[1] * win.e].join()).join(' '), foco = document.activeElement?.id;
-    const alvo = (k, l) => `<polygon id="alvo-${k}" data-m="${k}" points="${pj(l)}" tabindex="0" role="button" aria-label="${ALVOS[k]}: arraste ou use as setas" fill="transparent" stroke="transparent" stroke-width="16"/>`;
-    $('cena').innerHTML = `<svg id="mapa" viewBox="0 0 ${LC} 420" role="group" aria-label="Mapa visto de cima, em escala"><g id="mapa-d">${des}</g>${(m.fim ? alvo('f', m.peca(m.fim)) : '') + alvo('p', m.peca(m.ini)) + m.g.map(g => alvo('g' + g.i, g.base)).join('')}</svg>`;
+    const nome = k => k[0] === 'o' ? m.obst[k.slice(1)].rot : k[0] === 'v' ? `Ponto ${+k.slice(1) + 1} do trajeto` : ALVOS[k];
+    const alvo = (k, l) => `<polygon id="alvo-${k}" data-m="${k}" points="${pj(l)}" tabindex="0" role="button" aria-label="${esc(nome(k))}: arraste ou use as setas" fill="transparent" stroke="transparent" stroke-width="16"/>`;
+    $('cena').innerHTML = `<svg id="mapa" viewBox="0 0 ${LC} 420" role="group" aria-label="Mapa visto de cima, em escala"><g id="mapa-d">${des}</g>${m.obst.map(o => alvo('o' + o.i, o.base)).join('') + (m.fim ? alvo('f', m.peca(m.fim)) : '') + alvo('p', m.peca(m.ini)) + m.g.map(g => alvo('g' + g.i, g.base)).join('') + m.via.map(([x, y], i) => { const q = 12 / win.e; return alvo('v' + i, [[x - q, y - q], [x + q, y - q], [x + q, y + q], [x - q, y + q]]); }).join('')}</svg>`;
     if (foco?.startsWith('alvo-')) $(foco)?.focus({ preventScroll: true });
   }
   const aqui = e => { const s = $('mapa'), p = new DOMPoint(e.clientX, e.clientY).matrixTransform(s.getScreenCTM().inverse()); return [(p.x - win.ox) / win.e, (p.y - win.oy) / win.e]; };
   // Leva um item para (x, y). Perto de um raio inteiro ou meio, encaixa nele: a tabela anda nesses passos.
   function levar(k, x, y, ima) {
     x = Math.round(x * 10) / 10; y = Math.round(y * 10) / 10;
-    D[k + '_x'] = Mapa.txt(x); D[k + '_y'] = Mapa.txt(y);
+    Mapa.por(D, k, x, y);
     if (!ima || k[0] !== 'g') return;
     const m = Mapa.layout(D), g = m.g[k[1] - 1], [hx, hy] = m.gancho(m.ini, k[1] - 1), R = Math.hypot(hx - g.x, hy - g.y), q = Math.round(R * 2) / 2;
     if (q > 0 && Math.abs(R - q) < .18) Mapa.aoRaio(D, g.i, q);
   }
   $('cena').addEventListener('pointerdown', e => {
     const k = e.target.dataset?.m; if (!k || e.button) return;
-    const m = Mapa.layout(D), o = k === 'p' ? m.ini : k === 'f' ? m.fim : m.g[k[1] - 1], [x, y] = aqui(e);
+    const o = Mapa.onde(D, k), [x, y] = aqui(e);
     arr = { k, id: e.pointerId, dx: o.x - x, dy: o.y - y, x0: e.clientX, y0: e.clientY, andou: false };
     $('cena').setPointerCapture(e.pointerId); e.target.focus({ preventScroll: true }); e.preventDefault();
   });
@@ -309,7 +317,7 @@
   $('cena').addEventListener('keydown', e => {
     const k = e.target.dataset?.m, v = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!k || !v) return;
     e.preventDefault(); if (!e.repeat) passo(); Mapa.fixar(D);
-    const z = e.shiftKey ? 1 : .1; levar(k, Number(D[k + '_x']) + v[0] * z, Number(D[k + '_y']) + v[1] * z);
+    const z = e.shiftKey ? 1 : .1, o = Mapa.onde(D, k); levar(k, o.x + v[0] * z, o.y + v[1] * z);
     atualizar(true); clearTimeout(timer); timer = setTimeout(() => atualizar(), 300);
   });
 
@@ -324,8 +332,15 @@
       return [v, `${f(l, 2)} m${nota ? ': ' + nota : ''}`, atual];
     });
   }
+  // Tensão: menor distância da OSHA 1926.1408, tabela A, arredondada para cima.
+  const KV = [['', 'Escolha'], ['3,1', 'Até 50 kV'], ['4,6', 'De 50 a 200 kV'], ['6,1', 'De 200 a 350 kV'], ['7,7', 'De 350 a 500 kV'], ['10,7', 'De 500 a 750 kV']];
+  let sim = null;
+  function cartao(o) {
+    const cp = (k, rot, un = 'm') => `<label>${rot}${un ? ', ' + un : ''}<input id="o_${o.i}_${k}" data-ob="${o.i}:${k}"${un ? ' inputmode="decimal"' : ' maxlength="40"'}></label>`;
+    return `<li><div class="c">${cp('nome', 'Nome', '')}${o.t === 'rede' ? cp('c', 'Comprimento') + cp('h', 'Altura do cabo mais baixo') + `<label>Tensão da rede<select id="o_${o.i}_kv" data-ob="${o.i}:kv">${KV.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select></label>` + cp('req', 'Distância mínima') : cp('w', 'Largura') + cp('c', 'Comprimento') + cp('h', o.t === 'vala' ? 'Profundidade' : 'Altura')}<label>Girar<input type="range" id="o_${o.i}_a" data-ob="${o.i}:a" min="0" max="355" step="5"></label><button type="button" data-tira="${o.i}">Tirar</button></div></li>`;
+  }
   function painelMapa(r, leve) {
-    const m = r.mapa, chave = [D.qtd, !!m.fim, ...r.guindastes.map(g => Calc.lancas(D[`g${g.i}_tabela`]).join())].join('|'), giro = a => String(Math.round((a * 180 / Math.PI % 360 + 360) % 360));
+    const m = r.mapa, chave = [D.qtd, !!m.fim, m.via.length > 0, m.obst.map(o => o.t), ...r.guindastes.map(g => Calc.lancas(D[`g${g.i}_tabela`]).join())].join('|'), giro = a => String(Math.round((a * 180 / Math.PI % 360 + 360) % 360));
     const gira = (id, rot) => `<label>${rot}<input type="range" id="${id}" data-giro="${id.slice(2)}" min="0" max="360" step="5"></label>`;
     if ($('mover')._k !== chave) {
       $('mover')._k = chave;
@@ -333,7 +348,8 @@
         <label>${m.fim ? 'Raio máximo' : 'Raio'}, m<input id="m_raio${g.i}" data-raio="${g.i}" inputmode="decimal"${m.fim ? ' readonly' : ''}></label>
         <label>Lança, m${Calc.lancas(D[`g${g.i}_tabela`]).length ? `<select id="m_lanca${g.i}" data-lanca="${g.i}"></select>` : `<input id="m_lanca${g.i}" data-lanca="${g.i}" inputmode="decimal">`}</label>
         ${gira('m_g' + g.i, 'Girar a base')}</div></fieldset>`).join('') +
-        `<fieldset class="mg"><legend>Peça</legend><p>${m.fim ? 'A linha pontilhada é o trajeto suposto.' : 'Marque a posição final se a peça for para outro lugar.'}</p><div class="c">${gira('m_p', m.fim ? 'Girar no início' : 'Girar a peça')}${m.fim ? gira('m_f', 'Girar no final') : ''}</div><div class="a"><button type="button" data-fim>${m.fim ? 'Tirar posição final' : 'Marcar posição final'}</button><button type="button" data-volta>Desfazer</button><button type="button" data-alinha>Alinhar de novo</button></div></fieldset>`;
+        `<fieldset class="mg"><legend>Peça</legend><p>${m.fim ? 'A linha pontilhada é o trajeto. Adicione pontos e arraste para desviar.' : 'Marque a posição final se a peça for para outro lugar.'}</p><div class="c">${gira('m_p', m.fim ? 'Girar no início' : 'Girar a peça')}${m.fim ? gira('m_f', 'Girar no final') + '<label>Percorrer o trajeto<input type="range" id="m_sim" min="0" step="1"></label>' : ''}</div>${m.fim ? '<p id="m_simt" class="st"></p>' : ''}<div class="a"><button type="button" data-fim>${m.fim ? 'Tirar posição final' : 'Marcar posição final'}</button>${m.fim ? `<button type="button" data-mais>Adicionar ponto</button>${m.via.length ? '<button type="button" data-menos>Tirar ponto</button>' : ''}` : ''}<button type="button" data-volta>Desfazer</button><button type="button" data-alinha>Alinhar de novo</button></div></fieldset>
+        <fieldset class="mg ob"><legend>O que há em volta</legend><p>Marque o que pode atrapalhar. A ferramenta mede a distância até a lança, o contrapeso, as patolas e a peça.</p><div class="a"><button type="button" data-poe="caixa">Prédio ou obstáculo</button><button type="button" data-poe="rede">Rede elétrica</button><button type="button" data-poe="vala">Vala ou talude</button></div>${m.obst.length ? `<ul>${m.obst.map(cartao).join('')}</ul>` : ''}${m.obst.some(o => o.t === 'rede') ? '<p>A distância sugerida pela tensão vem da norma americana <a href="https://www.ecfr.gov/current/title-29/subtitle-B/chapter-XVII/part-1926/subpart-CC/section-1926.1408" target="_blank" rel="noopener">OSHA 1926.1408</a>. Se a concessionária, a NR-10 ou a empresa exigir mais, digite o valor maior.</p>' : ''}</fieldset>`;
     }
     const por = (id, v) => { const e = $(id); if (e && e !== document.activeElement && e.value !== v) e.value = v; };
     for (const g of r.guindastes) {
@@ -346,11 +362,25 @@
       else if (sel.tagName === 'INPUT') por(sel.id, D[`g${g.i}_lanca`] || '');
       por('m_raio' + g.i, D[`g${g.i}_rmax`] || ''); por('m_g' + g.i, giro(m.g[g.i - 1].a));
     }
+    m.obst.forEach(o => { for (const k of ['nome', 'w', 'c', 'h', 'req', 'kv']) por(`o_${o.i}_${k}`, o[k]); por(`o_${o.i}_a`, String(Math.round(o.a * 180 / Math.PI))); });
+    if (m.fim) {
+      const u = m.poses.length - 1, i = Math.min(sim ?? 0, u), e = $('m_sim'); e.max = u; por('m_sim', String(i));
+      $('m_simt').textContent = `${i ? i === u ? 'No final' : Math.round(i / u * 100) + '% do trajeto' : 'No início'}: ` + r.guindastes.map((g, k) => {
+        const [x, y] = m.gancho(m.poses[i], k), R = Math.ceil((Math.hypot(x - m.g[k].x, y - m.g[k].y) - .002) * 10) / 10, c = g.tab?.busca?.(R);
+        return `${r.dois ? `guindaste ${g.i}, ` : ''}raio ${f(R)} m${c && g.total ? `, ${f(g.total / c * 100)}%` : g.tab?.pts ? ', fora da tabela' : ''}`;
+      }).join('; ') + '.';
+    } else sim = null;
     por('m_p', giro(m.ini.a)); if (m.fim) por('m_f', giro(m.fim.a));
     $('mover').querySelector('[data-volta]').disabled = !feitos.length;
   }
   let girando = null;
+  const mudaObst = (i, o) => { const l = Mapa.obstaculos(D); if (o) Object.assign(l[i], o); else l.splice(i, 1); if (l.length) D.obst = JSON.stringify(l); else delete D.obst; };
+  // Lugar vazio do mapa para nascer um obstáculo: perto do canto, dentro da vista.
+  const canto = (n, tipo) => { const W = win.LC / win.e, H = 420 / win.e; return [W * (tipo === 'rede' ? .5 : .1 + .2 * (n % 5)) - win.ox / win.e, H * { rede: .04, caixa: .16, vala: .92 }[tipo] - win.oy / win.e].map(v => Math.round(v)); };
   $('mover').addEventListener('input', e => {
+    if (e.target.id === 'm_sim') { sim = +e.target.value; return atualizar(true); }
+    const ob = e.target.type === 'range' && e.target.dataset.ob;
+    if (ob) { if (girando !== ob) { passo(); girando = ob; } mudaObst(+ob.split(':')[0], { a: +e.target.value }); return atualizar(true); }
     const k = e.target.dataset.giro; if (!k) return;
     if (girando !== k) { passo(); girando = k; }
     Mapa.fixar(D); D[k + '_giro'] = String(e.target.value % 360); atualizar(true);
@@ -358,25 +388,42 @@
   $('mover').addEventListener('change', e => {
     const s = e.target.dataset, v = e.target.value.trim();
     if (s.giro) { girando = null; return atualizar(); }
+    if (s.ob) {
+      const [i, k] = s.ob.split(':'); if (k === 'a') { girando = null; return atualizar(); }
+      if (!['nome', 'kv'].includes(k) && v && !(Calc.num(v, false) > 0 && Calc.num(v, false) <= 300)) { e.target.value = Mapa.obstaculos(D)[i][k]; return aviso('Digite a medida em metros, como 8,5.'); }
+      passo(); mudaObst(+i, k === 'kv' ? { kv: v, req: v } : { [k]: v }); return atualizar();
+    }
     if (s.raio) {
       const R = Calc.num(v, false); if (!(R > 0 && R < 200)) { e.target.value = D[`g${s.raio}_rmax`] || ''; return aviso('Digite o raio em metros, como 8,5.'); }
       passo(); Mapa.fixar(D); Mapa.aoRaio(D, +s.raio, R); atualizar(); e.target.value = D[`g${s.raio}_rmax`];
     }
-    if (s.lanca) { passo(); const p = `g${s.lanca}_`; D[p + 'lanca'] = v; for (const c of ['angulo', 'cabo', 'cmax', 'cmin']) delete D[p + c]; e.target.blur(); atualizar(); }
+    if (s.lanca) { passo(); Mapa.mudar(D, +s.lanca, () => { D[`g${s.lanca}_lanca`] = v; }); e.target.blur(); atualizar(); }
   });
   $('mover').addEventListener('click', e => {
     const s = e.target.dataset;
     if ('volta' in s && feitos.length) { D = JSON.parse(feitos.pop()); montar(); }
     if ('fim' in s) {
       passo(); Mapa.fixar(D);
-      if (D.f_x) for (const k of ['f_x', 'f_y', 'f_giro']) delete D[k];
+      if (D.f_x) { for (const k of ['f_x', 'f_y', 'f_giro', 'via', 'g1_rmin', 'g2_rmin']) delete D[k]; }
       else { const m = Mapa.layout(D), a = m.ini.a, d = m.c + 1.5; D.f_x = Mapa.txt(m.ini.x - Math.sin(a) * d); D.f_y = Mapa.txt(m.ini.y + Math.cos(a) * d); }
       montar(); $('mover').querySelector('[data-fim]').focus();
     }
+    if ('mais' in s) {
+      const l = Mapa.via(D); if (l.length > 5) return aviso('O trajeto aceita até 6 pontos.');
+      passo(); const p = Mapa.layout(D).poses, q = p[Mapa.layout(D).ultimo]; l.push([+q.x.toFixed(1), +q.y.toFixed(1)]); D.via = JSON.stringify(l); atualizar(); $('mover').querySelector('[data-mais]').focus(); aviso('Arraste o ponto numerado para mudar o caminho.');
+    }
+    if ('menos' in s) { passo(); D.via = JSON.stringify(Mapa.via(D).slice(0, -1)); atualizar(); }
+    if (s.poe) {
+      const l = Mapa.obstaculos(D); if (l.length > 11) return aviso('O mapa aceita até 12 itens.');
+      passo(); Mapa.fixar(D); const [x, y] = canto(l.length, s.poe), m = { caixa: { w: '3', c: '3', h: '4' }, rede: { c: '30', h: '', a: 90 }, vala: { w: '2', c: '6', h: '1' } }[s.poe];
+      l.push({ t: s.poe, x, y, a: 0, nome: '', w: '', c: '', h: '', req: '', kv: '', ...m }); D.obst = JSON.stringify(l); if (s.poe === 'rede') D.rede = 'sim';
+      atualizar(); $(`o_${l.length - 1}_h`).focus({ preventScroll: true }); aviso('Confira as medidas e arraste até o lugar certo.');
+    }
+    if (s.tira) { passo(); mudaObst(+s.tira); atualizar(); }
     if ('alinha' in s) { passo(); Mapa.soltar(D); for (const g of [1, 2]) if (D[`g${g}_rmin`]) delete D[`g${g}_rmin`]; montar(); }
   });
 
-  const carregar = d => { feitos = []; D = d; nomeando = null; manter = false; montar(); };
+  const carregar = d => { feitos = []; sim = null; D = d; nomeando = null; manter = false; montar(); };
   const confirmar = (t, fn) => { $('confmsg').textContent = t; $('conf').hidden = false; acao = fn; $('sim').focus(); };
   const trocar = (t, fn) => D.exemplo ? fn() : confirmar(t, fn);
 

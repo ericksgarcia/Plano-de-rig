@@ -98,6 +98,12 @@
       let chao = '', lancas = '', corpos = [];
       const piso = (ps, o) => ps.map((p, i) => { const q = ps[(i + 1) % ps.length]; return linha([...p, 0], [...q, 0], o); }).join('');
       if (m.fim) chao += face(m.peca(m.fim).map(p => [...p, 0]), '#e4e4df', 0) + piso(m.peca(m.fim), { c: '#111', w: 1, d: '5 3' });
+      for (const o of m.obst) {
+        const w = o.W || 2, c = o.C || (o.t === 'rede' ? 20 : 4), h = o.H || 1;
+        if (o.t === 'vala') chao += face(o.base.map(p => [...p, 0]), '#8a7355') + face(ret(o, -w * .3, w * .3, -c * .4, c * .4).map(p => [...p, 0]), '#5d4c37', 0);
+        else if (o.t === 'caixa') corpos.push([fundo(o), cx(o, -w / 2, w / 2, -c / 2, c / 2, 0, h, ['#b9c1c4', '#8b969b', '#a2acb0'])]);
+        else for (const v of [-c / 2, 0, c / 2]) corpos.push([prof(o, 0, v), linha([...loc(o, 0, v), 0], [...loc(o, 0, v), h + .5], { w: 2.5, c: '#5d4c37' }) + (v < c / 2 ? [-.6, 0, .6].map(u => linha([...loc(o, u, v), h], [...loc(o, u, v + c / 2), h], { w: 1, c: '#b3261e' })).join('') : '')]);
+      }
       r.guindastes.forEach((g, k) => {
         const o = m.g[k], [hx, hy] = m.gancho(m.ini, k), raio = Math.hypot(hx - o.x, hy - o.y), h = g.bc / 2, l = g.bl / 2;
         const t = { x: o.x, y: o.y, a: o.lanca }; // parte que gira com a lança
@@ -157,7 +163,7 @@
 
   // Janela do mapa: tudo o que importa, com folga em volta para arrastar.
   function janela(r, X, Y, W, H, folga, raios) {
-    const m = r.mapa, ps = [...m.peca(m.ini), ...(m.fim ? m.peca(m.fim) : []), ...m.poses.map(p => [p.x, p.y])];
+    const m = r.mapa, ps = [...m.peca(m.ini), ...(m.fim ? m.peca(m.fim) : []), ...m.poses.map(p => [p.x, p.y]), ...m.obst.flatMap(o => o.base)];
     m.g.forEach((g, k) => { const R = Math.max(g.bc * .8, raios ? r.guindastes[k].rmax : 0); ps.push(...g.base, [g.x - R, g.y - R], [g.x + R, g.y + R]); });
     let x0 = Math.min(...ps.map(p => p[0])) - folga, x1 = Math.max(...ps.map(p => p[0])) + folga, y0 = Math.min(...ps.map(p => p[1])) - folga, y1 = Math.max(...ps.map(p => p[1])) + folga;
     const e = Math.min(W / (x1 - x0), H / (y1 - y0));
@@ -175,12 +181,21 @@
       const passo = e > 14 ? 1 : 5, x0 = Math.ceil((X - ox) / e / passo) * passo, y0 = Math.ceil((Y - oy) / e / passo) * passo;
       for (let x = x0; px(x) <= X + W; x += passo) s += L(px(x), Y, px(x), Y + H, { c: '#c9c9c4', w: .7 });
       for (let y = y0; py(y) <= Y + H; y += passo) s += L(X, py(y), X + W, py(y), { c: '#c9c9c4', w: .7 });
+      for (const o of m.obst) if (o.faixa) s += poli(o.faixa, { f: '#f1cdc9', w: 0 });
       r.guindastes.forEach((g, k) => { if (g.rPermitido) s += `<circle cx="${n2(px(m.g[k].x))}" cy="${n2(py(m.g[k].y))}" r="${n2(g.rPermitido * e)}" fill="#fff" fill-opacity=".5" stroke="#111" stroke-width="1"/>`; });
+    }
+    if (!mv) for (const o of m.obst) if (o.faixa) s += poli(o.faixa, { f: '#f1cdc9', w: 0 });
+    for (const o of m.obst) {
+      const ruim = r.checks.some(c => c.k === `o_${o.i}_c` && c.status === 'falha'), [x, y] = [px(o.x), py(o.y)], med = o.falta ? '' : o.t === 'vala' ? `, ${f(o.H)} m de fundo` : `, ${f(o.H)} m de altura`;
+      if (o.t === 'rede') { s += ln(loc(o, 0, -(o.C || 20) / 2), loc(o, 0, (o.C || 20) / 2), { c: '#b3261e', w: 2.5, d: '10 4' }); }
+      else s += poli(o.base, { f: o.t === 'vala' ? '#b59b78' : '#a2acb0', c: ruim ? '#b3261e' : '#111', w: ruim ? 2 : 1 });
+      tag += rot(x, y, o.rot + (mv ? '' : med), ruim ? '#b3261e' : '#111');
     }
     if (m.fim) {
       s += poli(m.peca(m.fim), { f: '#ecece8', w: 0 });
       m.peca(m.fim).forEach((p, i, l) => { s += ln(p, l[(i + 1) % 4], { d: '5 3', w: 1.2 }); });
       m.poses.slice(1).forEach((p, i) => { s += ln([m.poses[i].x, m.poses[i].y], [p.x, p.y], { d: '2 3', w: 1.4 }); });
+      if (mv) m.via.forEach(([x, y], i) => { tag += C(px(x), py(y), t * .75, { f: '#111' }) + T(px(x), py(y) + t * .3, i + 1, { a: 'middle', c: '#fff', b: 1, t: t * .85 }); });
       const [x, y] = loc(m.fim, 0, m.my); tag += mv ? rot(px(x), py(y) + t * 2.2, 'Final') : T(px(x), Math.max(...m.peca(m.fim).map(p => py(p[1]))) + 10, 'Posição final', { a: 'middle', b: 1 });
     }
     s += poli(m.peca(m.ini), { f: '#fff', w: 1.4 });
@@ -203,6 +218,11 @@
         tag += T(px(o.x), alto, (r.dois ? 'Guindaste ' + g.i : 'Guindaste') + ' - R ' + (m.fim ? f(g.rmin) + ' a ' : '') + f(g.rmax) + ' m', { a: 'middle', b: 1 });
       }
     });
+    // Peça num ponto escolhido do trajeto.
+    if (mv && op.sim) {
+      m.g.forEach((g, k) => { const p = m.gancho(op.sim, k); s += ln([g.x, g.y], p, { w: 5, c: '#1f6feb' }); });
+      s += `<polygon points="${m.peca(op.sim).map(p => pj(p).map(n2).join()).join(' ')}" fill="#1f6feb" fill-opacity=".35" stroke="#1f6feb" stroke-width="2"/>`;
+    }
     const cx = px(m.ini.x), cy = py(m.ini.y);
     s += C(cx, cy, 4, { f: '#fff' }) + L(cx - 6, cy, cx + 6, cy) + L(cx, cy - 6, cx, cy + 6) + T(cx + 8, cy + 3, 'CG', { b: 1, t });
     if (mv) { const u = e > 14 ? 1 : 5; tag += L(X + 12, Y + 12, X + 12 + u * e, Y + 12, { w: 3 }) + T(X + 12, Y + 16 + t, u + ' m', { t }); }

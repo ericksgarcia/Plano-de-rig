@@ -114,7 +114,9 @@ test('mapa: afastar o guindaste muda raio e capacidade e apaga o que era do raio
   assert.equal(d.g1_rmax, '9,6'); assert.equal(d.g1_cmax, undefined); assert.equal(d.g1_angulo, undefined);
   assert.equal(r.guindastes[0].cmax, 17000); assert.equal(d.g2_rmax, '7'); assert.equal(d.g2_angulo, ex.g2_angulo);
   assert.equal(st(r, 1, 'Carga por patola'), 'atencao'); assert.equal(st(r, 2, 'Carga por patola'), 'ok');
-  Mapa.aoRaio(d, 1, 8); assert.equal(st(calcular(d, Mapa.sincronizar(d)), 1, 'Carga por patola'), 'ok');
+  const p = r.guindastes[0]; perto(p.patola, 40040 + (p.total + 4000) * 1.6 * Math.hypot(1 / 7.7, 1 / 6.3) / 2, 1);
+  Mapa.aoRaio(d, 1, 8); const q = calcular(d, Mapa.sincronizar(d));
+  assert.equal(st(q, 1, 'Carga por patola'), 'ok'); assert.equal(q.guindastes[0].patola, 40040); assert.equal(d.g1_angulo, '69,6'); assert.equal(d.g1_cmax, '23500');
 });
 test('mapa: destino dá raio mínimo e máximo; um guindaste gira, dois andam em linha reta', () => {
   const um = noMapa({ qtd: '1' }); Object.assign(um, { g1_x: '0', g1_y: '0', p_x: '10', p_y: '0', f_x: '0', f_y: '12' });
@@ -129,4 +131,44 @@ test('mapa: distâncias, sobreposição e lado da lança', () => {
   const e = noMapa({ g1_fonte: 'Manual, içamento na traseira' }); assert.equal(st(calcular(e, Mapa.sincronizar(e)), 1, 'Lado'), 'ok');
   e.g1_giro = '180'; assert.equal(st(calcular(e, Mapa.sincronizar(e)), 1, 'Lado'), 'atencao');
   const j = noMapa({}); j.g2_x = j.g1_x; j.g2_y = j.g1_y; assert.equal(st(calcular(j, Mapa.sincronizar(j)), 0, 'Distância entre'), 'falha');
+});
+
+const ob = (t, x, y, o) => JSON.stringify([{ t, x, y, a: 0, w: '2', c: '2', h: '3', req: '', ...o }]);
+const risco = o => { const d = noMapa(o), r = Mapa.analisar(d); return r.checks[r.checks.length - 1]; };
+test('obstáculos: lança, contrapeso, patola e peça', () => {
+  // Guindaste 1 em (-8, -2), patolas até x = -4,15; peça de x -1,3 a 1,3.
+  assert.equal(risco({ obst: ob('caixa', 40, 40) }).status, 'ok');
+  assert.match(risco({ obst: ob('caixa', -8, -2) }).nota, /Bate/);
+  const alto = risco({ obst: ob('caixa', -3, -2, { w: '1', c: '1', h: '15' }) }); assert.equal(alto.status, 'falha'); assert.match(alto.nota, /lança do guindaste 1/);
+  assert.match(risco({ obst: ob('caixa', -8, -8) }).nota, /contrapeso do guindaste 1/);
+  assert.equal(risco({ obst: ob('caixa', 30, 30, { h: '' }) }).status, 'pendente');
+  const meio = { f_x: '0', f_y: '20', obst: ob('caixa', 0, 10.8, { h: '1' }) };
+  assert.equal(risco({ ...meio, sobe: '0,5' }).status, 'falha'); assert.match(risco({ ...meio, sobe: '1,6' }).nota, /peça/);
+});
+test('rede elétrica: distância, giro livre e tensão não informada', () => {
+  const linha = (x, o) => ob('rede', x, 0, { c: '60', h: '9', req: '3,1', ...o });
+  assert.equal(risco({ obst: linha(3) }).status, 'falha');
+  const perto1 = risco({ obst: linha(-13) }); assert.equal(perto1.status, 'atencao'); assert.match(perto1.nota, /trave o giro/);
+  assert.equal(risco({ obst: linha(60) }).status, 'ok'); assert.equal(risco({ obst: linha(60, { req: '' }) }).status, 'pendente');
+  const d = noMapa({ obst: linha(60), rede: 'nao' }); Mapa.analisar(d); assert.equal(d.rede, 'sim');
+});
+test('vala, terreno inclinado e dados estranhos no arquivo', () => {
+  assert.equal(risco({ obst: ob('vala', -8, 7, { h: '1' }) }).status, 'ok');
+  assert.equal(risco({ obst: ob('vala', -8, 7, { h: '3' }) }).status, 'atencao');
+  assert.equal(risco({ obst: ob('vala', -8, 1, { h: '1' }) }).status, 'falha');
+  assert.equal(st(calcular({ ...ex, incl: '' }), 1, 'Nivel'), 'pendente'); assert.equal(st(calcular({ ...ex, incl: '2', calco: '30' }), 1, 'Nivel'), 'ok'); assert.equal(st(calcular({ ...ex, incl: '5', calco: '30' }), 1, 'Nivel'), 'falha');
+  for (const x of ['{', '[null,{"t":"toString","x":1,"y":1},{"t":"caixa","x":"1"}]', '{"a":1}']) assert.equal(Mapa.obstaculos({ obst: x }).length, 0);
+  Mapa.analisar(noMapa({ via: '[[1],"a"]', g1_mem: '[1]', f_x: '1', f_y: '9' }));
+});
+test('pontos do trajeto mudam os raios', () => {
+  const d = noMapa({ qtd: '1' }); Object.assign(d, { g1_x: '0', g1_y: '0', p_x: '10', p_y: '0', f_x: '0', f_y: '10', via: '[[-12,0]]' });
+  const r = Mapa.analisar(d); assert.equal(d.g1_rmax, '12'); assert.equal(d.g1_rmin, '10'); 
+  const p = r.mapa.poses; for (let i = 1; i < p.length; i++) assert.ok(Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y) <= 0.51);
+  // Poste de 20 cm no meio de um giro largo não pode passar entre duas posições.
+  for (let g = 20; g < 160; g += 7) { d.obst = ob('caixa', +(8 * Math.cos(g * Math.PI / 180)).toFixed(2), +(8 * Math.sin(g * Math.PI / 180)).toFixed(2), { w: '0,2', c: '0,2', h: '30' }); const c = Mapa.analisar(d).checks.at(-1); assert.equal(c.status, 'falha', g + '°'); }
+});
+test('confirmar um valor calculado resolve a atenção', () => {
+  const d = noMapa({}); Mapa.aoRaio(d, 1, 9); let r = Mapa.analisar(d);
+  for (const c of r.checks) if (c.conf) Object.assign(d, c.conf.v);
+  r = Mapa.analisar(d); assert.equal(st(r, 1, 'Carga por patola'), 'ok'); assert.equal(st(r, 1, 'Coerência'), 'ok');
 });

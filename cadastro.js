@@ -3,9 +3,9 @@
 (function (raiz) {
   const TIPOS = {
     guindaste: { um: 'Guindaste', varios: 'Guindastes', porG: true,
-      campos: ['modelo', 'nominal', 'bc', 'bl', 'contrapeso', 'jib', 'pesog', 'tabela', 'tabun', 'fonte', 'vento', 'moitao', 'capmoitao', 'capperna', 'ckgm', 'operador'],
+      campos: ['modelo', 'nominal', 'bc', 'bl', 'contrapeso', 'jib', 'pesog', 'cauda', 'tabela', 'tabun', 'fonte', 'vento', 'moitao', 'capmoitao', 'capperna', 'ckgm', 'operador'],
       // Mudam a cada içamento: apagados ao trocar de guindaste, para ninguém herdar o valor errado.
-      limpa: ['lanca', 'angulo', 'rmax', 'rmin', 'cmax', 'cmin', 'patola', 'patref', 'passadas', 'cabo'],
+      limpa: ['lanca', 'angulo', 'rmax', 'rmin', 'cmax', 'cmin', 'patola', 'patref', 'mem', 'passadas', 'cabo'],
       nome: d => [d.modelo, d.contrapeso && `contrapeso ${d.contrapeso} t`, d.bc && d.bl && `base ${d.bc} x ${d.bl} m`].filter(Boolean).join(', ') },
     linga: { um: 'Amarração', varios: 'Amarrações', porG: true, campos: ['ltipo', 'ldesc', 'pernas', 'lcomp', 'lkgm', 'lcap', 'lang', 'usaman', 'manilha', 'outros'],
       limpa: [], nome: d => [d.ltipo, d.ldesc, d.pernas && d.lcomp && `${d.pernas} x ${d.lcomp} m`].filter(Boolean).join(' ') },
