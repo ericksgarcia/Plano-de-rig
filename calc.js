@@ -197,7 +197,8 @@
       // Lingas e manilhas
       const capL = pos(N('lcap')), angMax = pos(N('lang'));
       cmp(i, 'Capacidade da linga', g.carga == null ? null : g.carga / 1000, capL, 't', '', 2, p + 'lcap', 'Use linga com capacidade de ' + f(Math.ceil((g.carga || 0) / 100) / 10) + ' t ou mais.');
-      if (s >= 1) add(i, 'Ângulo da linga', 'falha', 'impossível', '-', 'A perna é curta demais para a distância entre os pontos.');
+      if (g.pernas === 1 && g.vao != null) add(i, 'Ângulo da linga com a vertical', g.vao > 0 ? 'falha' : 'ok', f(g.beta) + ' °', 'uma perna: na vertical', g.vao > 0 ? 'Com uma perna só, a distância entre os pontos de pega é 0.' : '', p + 'vao', g.vao > 0 ? { fix: 1, t: 'distância 0', v: { [p + 'vao']: '0' } } : undefined);
+      else if (s >= 1) add(i, 'Ângulo da linga', 'falha', 'impossível', '-', 'A perna é curta demais para a distância entre os pontos.');
       else cmp(i, 'Ângulo da linga com a vertical', g.beta, angMax, '°', '', 1, p + 'lcomp', angMax ? 'Use pernas de ' + f(Math.ceil((g.vao || 0) / 2 / Math.sin(rad(angMax)) * 10) / 10) + ' m ou mais.' : '');
       const ef = g.pernas ? Math.min(g.pernas, 2) : null; // 3 ou 4 pernas: só 2 contam (carga rígida)
       g.tracao = g.carga != null && ef && g.beta != null ? g.carga / ef / Math.cos(rad(g.beta)) : null;
@@ -246,8 +247,10 @@
       g.dorm = { n: nd, c: dc, l: dl };
       g.area = nd && dc && dl ? nd * dc * dl : null;
       g.pressao = g.patola && g.area ? g.patola / g.area : null;
-      add(i, 'Carga por patola', g.patola == null ? 'pendente' : g.patolaEst || pref ? 'atencao' : 'ok', f(g.patola, 0) + ' kg', 'dado do fabricante',
-        pref ? 'Digitado ' + f(inf, 0) + ' kg para o raio de ' + f(pref) + ' m' + (extra ? '; corrigido para ' + f(g.rmax) + ' m' : '') + '. Confirme com o fabricante.' : g.patolaEst && g.patola != null ? 'Estimada em 75% do peso total. Confirme com o fabricante.' : '', p + 'patola', g.patola != null && (g.patolaEst || pref) ? { t: f(g.patola, 0) + ' kg', v: { [p + 'patola']: String(Math.ceil(g.patola)), [p + 'patref']: '' } } : undefined);
+      // A patola mais carregada nunca leva menos que a média das quatro.
+      const media = g.total && inf != null ? ((pg || 80 * (nom || 0) + (cp || 0) * 1000) + g.total) / 4 : null, pouca = g.patola != null && media != null && g.patola < media;
+      add(i, 'Carga por patola', g.patola == null ? 'pendente' : pouca ? 'falha' : g.patolaEst || pref ? 'atencao' : 'ok', f(g.patola, 0) + ' kg', pouca ? 'pelo menos ' + f(media, 0) + ' kg' : 'dado do fabricante',
+        pouca ? 'O guindaste e a carga juntos pesam mais que isso por patola. Confira o número e a unidade: o campo é em kg.' : pref ? 'Digitado ' + f(inf, 0) + ' kg para o raio de ' + f(pref) + ' m' + (extra ? '; corrigido para ' + f(g.rmax) + ' m' : '') + '. Confirme com o fabricante.' : g.patolaEst && g.patola != null ? 'Estimada em 75% do peso total. Confirme com o fabricante.' : '', p + 'patola', !pouca && g.patola != null && (g.patolaEst || pref) ? { t: f(g.patola, 0) + ' kg', v: { [p + 'patola']: String(Math.ceil(g.patola)), [p + 'patref']: '' } } : undefined);
       const ndMin = g.patola && dc && dl && n('solo') ? Math.ceil(g.patola / (n('solo') * dc * dl)) : null;
       cmp(i, 'Pressão no solo', g.pressao, pos(n('solo')), 'kg/cm²', 'Supõe carga uniforme sob os dormentes.', 2, p + 'dqtd', ndMin ? 'Use ' + ndMin + ' dormentes deste tamanho por patola, com rigidez para distribuir.' : '', ndMin && ndMin <= 30 ? { fix: 1, t: ndMin + ' dormentes por patola', v: { [p + 'dqtd']: String(ndMin) } } : undefined);
       const vf = pos(N('vento')); g.vlim = vf && fvento ? vf * fvento : null;

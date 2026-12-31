@@ -1,6 +1,6 @@
 // Confere cada número digitado: se dá para ler, se é possível e se é comum. Pega erro de digitação e de unidade.
 (function (raiz) {
-  const num = (raiz.Calc || require('./calc.js')).num;
+  const num = (raiz.Calc ||= require('./calc.js')).num;
   const KG = 'O campo é em kg. 18 toneladas: digite 18000.', T = 'O campo é em toneladas. 500 kg: digite 0,5.', M = 'O campo é em metros. 250 cm: digite 2,5.', CM = 'O campo é em centímetros. 1,40 m: digite 140.', MS = 'O campo é em m/s. Para passar de km/h, divida por 3,6.';
   // chave: [nome, mínimo comum, máximo comum, máximo possível, dica, unidade]
   const GERAL = {
@@ -20,6 +20,30 @@
   const regra = k => GERAL[k] || (/^g[12]_/.test(k) ? GUIN[k.slice(3)] : null);
   const chaves = [...Object.keys(GERAL), ...[1, 2].flatMap(i => Object.keys(GUIN).map(k => `g${i}_${k}`))];
   const mil = new Set(['kg']), pt = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+  // O número é possível sozinho, mas não combina com os outros dados do plano.
+  function combina(k, v, d) {
+    const g = /^g\d_/.test(k) ? k.slice(0, 3) : '', c = g ? k.slice(3) : k, n = x => num(d[x], false), nom = g ? n(g + 'nominal') : null, munck = g && d[g + 'equip'] === 'munck';
+    const quase0 = { pega: .02, hdest: .02, ventoprev: d.ventoun === 'km/h' ? 2 : .5, contrapeso: .1, vao: .05 }[c];
+    if (v > 0 && quase0 && v < quase0) return 'É quase zero. Confira a vírgula e a unidade.';
+    if (nom > 0) {
+      if (c === 'contrapeso' && v > nom) return `É maior que a capacidade nominal, ${pt(nom)} t.`;
+      if ((c === 'lcap' || c === 'manilha') && v > nom) return `É maior que a capacidade do guindaste, ${pt(nom)} t. ${T}`;
+      if (c === 'capmoitao' && v > nom * 1.5) return `É bem maior que a capacidade do guindaste, ${pt(nom)} t.`;
+      if (c === 'moitao' && !munck && v < nom * 1.5) return `É leve demais para um guindaste de ${pt(nom)} t. ${KG}`;
+    }
+    if (c === 'nominal' && d[g + 'tabela'] && raiz.Calc.lancas(d[g + 'tabela']).length > 1) {
+      // A nominal vale perto de 3 m. Compara raio x carga, porque a tabela colada pode começar mais longe.
+      const max = Math.max(0, ...raiz.Calc.lancas(d[g + 'tabela']).flatMap(l => (raiz.Calc.lerTabela(d[g + 'tabela'], d[g + 'tabun'] === 't' ? 't' : 'kg', l)?.pts || []).map(q => q[0] * q[1]))) / 1000;
+      if (max && v * 3 > max * 2.5) return 'É alta demais para a tabela de carga colada.';
+    }
+    if (c === 'cabo' && n(g + 'lanca') > 0 && v > n(g + 'lanca') + 5) return `É maior que a lança, que tem ${pt(n(g + 'lanca'))} m.`;
+    if (c === 'dlarg' && v > 100) return 'É largo para um dormente. ' + CM;
+    if (c === 'pega') { const a = n('altura'); if (a > 0 && v > a * 1.001) return `Fica acima do topo da peça, que tem ${pt(a)} m.`; }
+    const comp = n('comprimento'), larg = n('largura');
+    if (c === 'vao' && comp > 0 && larg > 0 && v > Math.hypot(comp, larg) * 1.001) return `É maior que a peça, que tem ${pt(comp)} x ${pt(larg)} m.`;
+    if (c === 'd2' && comp > 0) { const a = n('d1'); if (a > 0 && a + v > comp * 1.001) return `Os ganchos ficam a ${pt(a + v)} m um do outro, e a peça tem ${pt(comp)} m.`; }
+    return '';
+  }
   // null: nada a dizer. erro: não entra na conta. aviso: entra, mas pede confirmação.
   function ver(k, d) {
     const r = regra(k), s = String(d[k] ?? '').trim(); if (!r || !s) return null;
@@ -28,8 +52,9 @@
     if (v > teto) return { nivel: 'erro', t: `${pt(v)}${u} não é possível aqui. ${dica}`.trim() };
     if (d['ok_' + k] === s) return null;
     const max = k === 'ventoprev' && d.ventoun === 'km/h' ? 108 : max0;
+    if (/_lang$/.test(k) && num(d[k.slice(0, 3) + 'pernas'], false) === 1) return null; // uma perna fica na vertical
     if (v < min || v > max) return { nivel: 'aviso', t: `${pt(v)}${u} é um valor fora do comum. ${dica || 'Confira.'}`.trim() };
-    if (k === 'pega') { const a = num(d.altura, false); if (a > 0 && v > a * 1.001) return { nivel: 'aviso', t: `Fica acima do topo da peça, que tem ${pt(a)} m.` }; }
+    const t = combina(k, v, d); if (t) return { nivel: 'aviso', t: t.trim() };
     return null;
   }
   // Cópia do plano sem os números impossíveis: eles contam como dado que falta.

@@ -52,6 +52,7 @@ Em **3D**, arraste para girar e use a roda ou dois dedos para aproximar. A vista
 
 - **Próximo dado**, na faixa amarela, leva ao próximo campo que falta.
 - Cada número é conferido ao digitar (`faixas.js`). Valor impossível não entra na conta; valor fora do comum, como 18 kg para uma máquina de 18 t, vira ponto de atenção até alguém confirmar em **O valor está certo**.
+- Os números também são comparados entre si: linga mais forte que o guindaste, patola com menos que a média do peso, ganchos fora da peça.
 - **Revisão antes do PDF** lista o que reprova, o que falta e o que sai em branco.
 
 ## Folhas do PDF
@@ -105,4 +106,5 @@ As fontes da biblioteca, o que falta e os outros manuais estão em `MANUAIS.md`.
 - `folhas.js`: folhas do PDF
 - `app.js`: formulário
 - `testes/`: rode com `node --test testes/*.test.js`
+python3 testes/segunda-conta.py
 - `lib/`: jsPDF 2.5.2, svg2pdf.js 2.2.4 e three.js 0.160.1 (licença MIT)
