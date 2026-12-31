@@ -247,6 +247,7 @@
 
   // im: imagens feitas pelo visor (traço e vista colorida); sem elas, sai o desenho simples.
   function gerar(d, r, im) {
+    if (r.d) d = r.d;
     const paginas = [], X = 58, W = 762, Y = 58, FIM = 540, desenho = pronto(r);
     const nova = (tit, corpo) => paginas.push({ tit, corpo, inteira: true });
     r.guindastes.forEach((g, k) => paginas.push({ tit: GN(r, g), corpo: folhaGuindaste(d, r, g, k), inteira: true, xc: 466.5 }));

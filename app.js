@@ -126,7 +126,7 @@
   const branco = () => ({ exemplo: false, qtd: '1', forma: 'caixa', g1_tabun: 'kg', g2_tabun: 'kg', revisao: '0', data: hoje(), limite: '80', ventoun: 'km/h', ventotipo: 'media10', g1_usaman: 'sim', g2_usaman: 'sim' });
   const doExemplo = () => ({ ...Exemplo, data: hoje() });
   // Só aceita textos de chaves conhecidas, venham de arquivo ou do navegador.
-  const chaves = new Set(['logo', 'pid', 'obst', ...[1, 2].flatMap(i => [`g${i}_patref`, `g${i}_mem`, `g${i}_equip`, `g${i}_manual`]), ...Mapa.CHAVES, ...Mapa.FOTO, ...OBRA.aqui.map(c => c[0]), ...[...GERAL, ...DOC].flatMap(b => [...(b.antes || []), ...(b.cad || []), ...b.aqui].map(c => c[0]).concat(b.tipo ? 'sel_' + b.tipo : [])), ...[1, 2].flatMap(i => ['tabcfg', ...GUIN.flatMap(b => [...b.cad, ...b.aqui].map(c => c[0]).concat('sel_' + b.tipo))].map(k => 'g' + i + '_' + k))]);
+  const chaves = new Set([...Faixas.chaves.map(k => 'ok_' + k), 'logo', 'pid', 'obst', ...[1, 2].flatMap(i => [`g${i}_patref`, `g${i}_mem`, `g${i}_equip`, `g${i}_manual`]), ...Mapa.CHAVES, ...Mapa.FOTO, ...OBRA.aqui.map(c => c[0]), ...[...GERAL, ...DOC].flatMap(b => [...(b.antes || []), ...(b.cad || []), ...b.aqui].map(c => c[0]).concat(b.tipo ? 'sel_' + b.tipo : [])), ...[1, 2].flatMap(i => ['tabcfg', ...GUIN.flatMap(b => [...b.cad, ...b.aqui].map(c => c[0]).concat('sel_' + b.tipo))].map(k => 'g' + i + '_' + k))]);
   const aceita = o => { if (!o || typeof o !== 'object' || !('qtd' in o)) return null; const r = { exemplo: o.exemplo === true }; for (const k of chaves) if (typeof o[k] === 'string') r[k] = o[k]; if (r.qtd !== '2') r.qtd = '1'; return r; };
   const ler = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
   const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
@@ -135,6 +135,7 @@
   const aviso = (s, desfazer) => {
     clearTimeout(sumir); $('msg').textContent = s; if (!s) return;
     if (desfazer) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Desfazer'; b.onclick = () => { aviso(''); desfazer(); }; $('msg').append(b); }
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = 'Fechar'; x.onclick = () => aviso(''); $('msg').append(x);
     sumir = setTimeout(() => { $('msg').textContent = ''; }, desfazer ? 15000 : 8000);
   };
 
@@ -156,17 +157,17 @@
     const el = tipo.o ? `<select ${a}>${tipo.o.map(([x, t]) => `<option value="${esc(x)}"${x === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`
       : tipo === 'area' || tipo === 'tab' ? `<textarea ${a} rows="${tipo === 'tab' ? 6 : 3}"${tipo === 'tab' ? ' spellcheck="false" wrap="off"' : ''}>${esc(v)}</textarea>`
       : `<input ${a} value="${esc(v)}" type="${tipo === 'data' ? 'date' : 'text'}"${un || tipo === 'num' ? ' inputmode="decimal"' : ''}>`;
-    return `<label class="${tipo === 'area' || tipo === 'tab' ? 'l' : ''}">${cab}${el}</label>`;
+    return `<label class="${tipo === 'area' || tipo === 'tab' ? 'l' : ''}">${cab}${el}${un || tipo === 'num' ? `<span class="av" id="av_${id}"></span>` : ''}</label>`;
   }
   // Um "encaixe" é onde se escolhe um item do cadastro: sel_peca, g1_sel_guindaste...
   const tipoDe = z => z.replace(/^(g\d_)?sel_/, ''), preDe = z => z.match(/^g\d_/)?.[0] || '';
   const doPlano = z => Object.fromEntries(Cad.TIPOS[tipoDe(z)].campos.map(k => [k, D[preDe(z) + k] || '']));
   const mudou = (z, it) => { const d = doPlano(z); return Object.keys(d).some(k => d[k] !== (it.dados[k] || '')); };
-  let nomeando = null, tela = null, aba = 0, okAberto = false; const achados = {};
+  let nomeando = null, tela = null, aba = 0, okAberto = false, esperaAberto = false, mapaJa = false; const achados = {};
   function barra(z) {
     const tipo = tipoDe(z), T = Cad.TIPOS[tipo], its = Cad.lista(tipo), it = Cad.item(D[z]), dif = it && mudou(z, it);
     const tem = Object.entries(doPlano(z)).some(([k, v]) => v && !['usaman', 'tabun', 'forma', 'equip'].includes(k));
-    let h = `<label>${T.um} do cadastro<select id="${z}" data-sel="${z}"><option value="">${its.length ? 'Preencher à mão' : 'Nada cadastrado ainda'}</option>${its.map(o => `<option value="${esc(o.id)}"${it === o ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></label>`;
+    let h = !its.length ? '' : `<label>${T.um} do cadastro<select id="${z}" data-sel="${z}"><option value="">${its.length ? 'Preencher à mão' : 'Nada cadastrado ainda'}</option>${its.map(o => `<option value="${esc(o.id)}"${it === o ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></label>`;
     if (tipo === 'linga') {
       const i = +z[1], q = tela?.guindastes[i - 1]?.carga;
       h += `<label>Corrente grau 8 pronta<select data-cor="${z}"><option value="">Escolha a bitola</option>${[1, 2, 4].map(n => { let ok = false; return `<optgroup label="${n} perna${n > 1 ? 's' : ''}">` + Sugestao.CORRENTES.map(c => { const cap = c[Math.min(n, 3)], s = q && !ok && cap * 1000 >= q; ok ||= s; return `<option value="${c[0]}:${n}">${c[0]} mm: ${f(cap, 2)} t${s ? ' (a menor que serve)' : ''}</option>`; }).join('') + '</optgroup>'; }).join('')}</select></label>`;
@@ -187,7 +188,7 @@
     if (b.tipo === 'peca') h += pesar();
     if (b.tipo) {
       const it = Cad.item(D[z]);
-      h += `<div class="sl" data-z="${z}">${barra(z)}</div><details id="d_${z}"${it ? '' : ' open'}><summary>Ver ou alterar dados</summary>${cs(b.cad)}${b.tipo === 'empresa' ? `<div class="c"><label>Logotipo, opcional<input type="file" id="logo" accept="image/png,image/jpeg"></label>${D.logo ? '<button type="button" id="tiralogo">Remover logotipo</button>' : ''}</div>` : ''}${b.tipo === 'guindaste' ? `<div class="c" style="margin-top:14px"><label>Foto da página da tabela, opcional<small>Sai como anexo no PDF</small><input type="file" data-manual="${pre}manual" accept="image/*"></label>${D[pre + 'manual'] ? `<button type="button" data-tiramanual="${pre}manual">Remover foto da tabela</button>` : ''}</div>` : ''}</details>`;
+      h += `<div class="sl" data-z="${z}">${barra(z)}</div><details id="d_${z}"${it ? '' : ' open'}><summary>Ver ou alterar dados</summary>${b.tipo === 'guindaste' ? cs(b.cad.filter(c => !DONO.has(c[0]))) + `<details id="dono_${pre}"${D.nr18 === 'sim' ? ' open' : ''}><summary>Dono, ano e número de série${D.nr18 === 'sim' ? '' : ' (opcional)'}</summary>${cs(b.cad.filter(c => DONO.has(c[0])))}</details>` : cs(b.cad)}${b.tipo === 'empresa' ? `<div class="c"><label>Logotipo, opcional<input type="file" id="logo" accept="image/png,image/jpeg"></label>${D.logo ? '<button type="button" id="tiralogo">Remover logotipo</button>' : ''}</div>` : ''}${b.tipo === 'guindaste' ? `<div class="c" style="margin-top:14px"><label>Foto da página da tabela, opcional<small>Sai como anexo no PDF</small><input type="file" data-manual="${pre}manual" accept="image/*"></label>${D[pre + 'manual'] ? `<button type="button" data-tiramanual="${pre}manual">Remover foto da tabela</button>` : ''}</div>` : ''}</details>`;
     }
     return h + (b.aqui.length ? (b.tipo ? '<h4>Neste içamento</h4>' : '') + cs(b.aqui) : '');
   }
@@ -213,7 +214,7 @@
   function acharGuindaste(i) {
     const r = $('ach_r' + i).value.trim(), R = Calc.num(r, false);
     if (!(R > 0 && R < 200)) { $('ach_r' + i).focus(); return aviso('Digite o raio em metros: a distância do centro do guindaste ao centro da peça.'); }
-    aviso(''); achados[i] = { ...Sugestao.guindastes(D, i, frota(), R, geo), r }; montar(); document.querySelector(`[data-acha="${i}"]`).focus({ preventScroll: true });
+    aviso(''); achados[i] = { ...Sugestao.guindastes(Faixas.limpar(D), i, frota(), R, geo), r }; montar(); document.querySelector(`[data-acha="${i}"]`).focus({ preventScroll: true });
   }
   function usarGuindaste(i, id) {
     const antes = { ...D }, a = achados[i].lista.find(g => g.id === id), b = Biblioteca.find(x => x.id === id), z = `g${i}_sel_guindaste`, p = `g${i}_`;
@@ -226,6 +227,7 @@
   function mostrar(n, foco) {
     const l = [...document.querySelectorAll('#form fieldset')]; aba = Math.max(0, Math.min(n, l.length - 1));
     l.forEach((s, i) => { s.hidden = i !== aba; }); document.querySelectorAll('#nav [data-aba]').forEach(b => { if (+b.dataset.aba === aba) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
+    document.body.classList.toggle('vazio', semPeca());
     if (foco) { $('nav').scrollIntoView({ block: 'start' }); const g = l[aba].querySelector('legend'); g.tabIndex = -1; g.focus({ preventScroll: true }); }
   }
   function montar() {
@@ -346,7 +348,7 @@
   $('lista').onclick = e => {
     if (e.target.dataset.conf) { const antes = { ...D }, v = JSON.parse(e.target.dataset.conf); passo(); for (const [c, x] of Object.entries(v)) if (x) D[c] = x; else delete D[c]; montar(); return aviso('Valor gravado no plano.', () => { D = antes; montar(); }); }
     if (e.target.dataset.ir?.startsWith('o_')) document.querySelector('[data-v=mapa]').click();
-    const k = e.target.dataset.ir, c = k && $(k); if (c) { const d = c.closest('details'); if (d) d.open = true; const s = c.closest('#form fieldset'); if (s) mostrar(+s.id.slice(1)); c.scrollIntoView({ block: 'center' }); c.focus({ preventScroll: true }); }
+    const k = e.target.dataset.ir, c = k && $(k); if (c) irPara(c);
   };
   const CONTAS = ['hgancho', 'bracook', 'rmax', 'rmin', 'angulo', 'cabo', 'cmax', 'cmin', 'lanca', 'patola'];
   // leve = durante o arraste: refaz contas, mapa e verificações, e deixa formulário e folhas para o fim.
@@ -354,30 +356,63 @@
     const r = Mapa.analisar(D), LC = innerWidth < 700 ? 480 : 1000; geo = r.geo; tela = r;
     if ($('rede') && $('rede') !== document.activeElement) $('rede').value = D.rede || '';
     for (const g of r.guindastes) for (const k of CONTAS) { const e = $(`g${g.i}_${k}`), v = D[e?.id] || ''; if (e && e !== document.activeElement && e.value !== v) e.value = v; }
-    $('intro').textContent = D.exemplo ? 'Exemplo fictício: arraste os guindastes para testar. Clique em Novo plano para fazer o seu.' : 'Arraste os guindastes e a peça no mapa. Raio, capacidade e folgas mudam na hora.';
+    $('intro').textContent = D.exemplo ? 'Exemplo fictício: arraste os guindastes para testar. Clique em Novo plano para fazer o seu.' : document.body.classList.contains('vazio') ? 'Comece pela peça. O desenho aparece quando ela tiver peso e medidas. O plano fica salvo sozinho neste navegador.' : 'Arraste os guindastes e a peça no mapa. Raio, capacidade e folgas mudam na hora.';
     if (vista === 'mapa') desenharMapa(r, LC, leve);
     else if (vista === 'iso') ver3d(r);
-    else $('cena').innerHTML = `<svg viewBox="0 0 ${LC} 420" role="img" aria-label="Desenho do içamento">${{ corte, alcance }[vista](r, 0, 8, LC, 408, vista === 'alcance' ? D : undefined)}</svg>`;
+    else $('cena').innerHTML = `<svg viewBox="0 0 ${LC} 420" role="img" aria-label="Desenho do içamento">${{ corte, alcance }[vista](r, 0, 8, LC, 408, vista === 'alcance' ? r.d : undefined)}</svg>`;
     $('mover').hidden = vista !== 'mapa'; if (vista === 'mapa') painelMapa(r, leve);
     $('ver').className = 'b ' + r.veredito;
     $('vt').textContent = { falha: 'Não executar: há critério não atendido', pendente: 'Incompleto: faltam dados', atencao: 'Há pontos de atenção a resolver', ok: 'Critérios calculados atendidos' }[r.veredito];
     $('kpi').textContent = r.guindastes.filter(g => g.pior).map(g => (r.dois ? `Guindaste ${g.i}: ` : '') + `${f(g.total, 0)} kg, ${f(g.pior)}% da capacidade`).join('  |  ') || (n => `${n} ${n > 1 ? 'itens pendentes' : 'item pendente'}`)(r.checks.filter(c => c.status === 'pendente').length);
     const ordem = { falha: 0, pendente: 1, atencao: 2, ok: 3 };
-    const item = c => `<li class="${c.status}"><div><span>${esc(c.nome)}</span><b>${NOME[c.status]}</b></div><small>${esc(c.valor)} (${esc(c.limite)})${c.nota ? '. ' + esc(c.nota) : ''}</small>${c.conf ? `<button type="button" class="ir cf" data-conf='${esc(JSON.stringify(c.conf.v))}'>${c.conf.fix ? 'Corrigir' : 'Conferi no manual'}: ${c.conf.fix ? '' : 'usar '}${esc(c.conf.t)}</button>` : ''}${c.k && c.status !== 'ok' && $(c.k) ? `<button type="button" class="ir" data-ir="${c.k}" aria-label="Corrigir: ${esc(c.nome)}">Ir para o campo</button>` : ''}</li>`;
+    const item = c => `<li class="${c.status}"><div><span>${esc(c.nome)}</span><b>${NOME[c.status]}</b></div><small>${semDado(c) && /^-/.test(c.valor) ? 'Falta o dado' + (c.limite === '-' ? '' : `. Critério: ${esc(c.limite)}`) : `${esc(c.valor)}${c.limite === '-' ? '. Falta o dado para comparar' : ` (${esc(c.limite)})`}`}${c.nota ? '. ' + esc(c.nota) : ''}</small>${c.conf ? `<button type="button" class="ir cf" data-conf='${esc(JSON.stringify(c.conf.v))}'>${c.conf.rot || `${c.conf.fix ? 'Corrigir' : 'Conferi no manual'}: ${c.conf.fix ? '' : 'usar '}${esc(c.conf.t)}`}</button>` : ''}${c.k && c.status !== 'ok' && $(c.k) ? `<button type="button" class="ir" data-ir="${c.k}" aria-label="Corrigir: ${esc(c.nome)}">Ir para o campo</button>` : ''}</li>`;
     // Primeiro o que falta resolver; o que já atende fica recolhido.
     const grupos = l => [0, ...r.guindastes.map(g => g.i)].map(i => { const q = l.filter(c => c.g === i); return q.length ? `<h3>${i ? 'Guindaste' + (r.dois ? ' ' + i : '') : 'Geral'}</h3><ul>${q.sort((a, b) => ordem[a.status] - ordem[b.status]).map(item).join('')}</ul>` : ''; }).join('');
     const bons = r.checks.filter(c => c.status === 'ok');
-    $('lista').innerHTML = (grupos(r.checks.filter(c => c.status !== 'ok')) || '<p>Nada a resolver.</p>') + (bons.length ? `<details id="bons"${okAberto ? ' open' : ''}><summary>${bons.length > 1 ? bons.length + ' itens atendem' : '1 item atende'}</summary>${grupos(bons)}</details>` : '');
+    const espera = r.checks.filter(semDado), resolver = r.checks.filter(c => c.status !== 'ok' && !espera.includes(c));
+    $('lista').innerHTML = (grupos(resolver) || `<p>${espera.length ? 'Nenhum problema até aqui.' : 'Nada a resolver.'}</p>`) + (espera.length ? `<details id="espera"${esperaAberto ? ' open' : ''}><summary>${espera.length > 1 ? espera.length + ' verificações esperam' : '1 verificação espera'} dados</summary>${grupos(espera)}</details>` : '') + (bons.length ? `<details id="bons"${okAberto ? ' open' : ''}><summary>${bons.length > 1 ? bons.length + ' itens atendem' : '1 item atende'}</summary>${grupos(bons)}</details>` : '');
     if (leve) return;
     document.querySelectorAll('[data-r]').forEach(e => e.classList.toggle('falta', !e.value.trim() && !/^g\d_cmax$/.test(e.id)));
     for (const g of r.guindastes) $(`g${g.i}_cmax`).classList.toggle('falta', !g.cmax && !(g.tab && !g.rmax));
     $('nav').innerHTML = [...document.querySelectorAll('#form fieldset')].map(s => { const n = s.querySelectorAll('.falta').length; return `<button type="button" data-aba="${s.id.slice(1)}"${+s.id.slice(1) === aba ? ' aria-current="step"' : ''}>${esc(s.querySelector('legend').textContent.replace(/^\d+\. /, ''))}${n ? ` <b>${n} a preencher</b>` : ''}</button>`; }).join('') + '<button type="button" data-folhas>Folhas e PDF</button>';
     document.querySelectorAll('#form summary').forEach(s => { const n = s.parentNode.querySelectorAll('.falta').length; s.dataset.n = n ? n + ' a preencher' : ''; });
-    barras(); pedir();
+    avisar(); barras(); pedir(); revisar(r);
     folhas = gerar(D, r, fotos?.s === JSON.stringify(D) ? fotos : null);
     $('folhas').innerHTML = folhas.join(''); if (!fotos || fotos.s !== JSON.stringify(D)) preverDepois();
     if (!gravar('rig-plano', D) && !cheio) { cheio = true; aviso('O navegador está sem espaço para guardar este plano. Baixe o arquivo do plano para não perder.'); }
   }
+
+  const semDado = c => c.status === 'pendente' && (/^-( |$)/.test(c.valor) || c.limite === '-');
+  // Aviso embaixo do campo, na hora em que a pessoa digita.
+  function avisar() {
+    for (const e of document.querySelectorAll('#form .av')) { const k = e.id.slice(3), a = Faixas.ver(k, D), c = $(k), t = a?.t || ''; if (e.textContent !== t) e.textContent = t; e.classList.toggle('erro', a?.nivel === 'erro'); if (a?.nivel === 'erro') { c.setAttribute('aria-invalid', 'true'); c.classList.add('falta'); } else c.removeAttribute('aria-invalid'); }
+  }
+  // Leva ao próximo campo vazio, a partir de onde a pessoa está.
+  function irPara(c) { for (let d = c.closest('details'); d; d = d.parentNode.closest('details')) d.open = true; const s = c.closest('#form fieldset'); if (s) mostrar(+s.id.slice(1)); c.scrollIntoView({ block: 'center' }); c.focus({ preventScroll: true }); }
+  let ultimoCampo = null;
+  $('form').addEventListener('focusin', e => { if (e.target.dataset.k) ultimoCampo = e.target.id; });
+  $('prox').onclick = () => {
+    clearTimeout(timer); atualizar(); const l = [...document.querySelectorAll('#form .falta')], de = $(ultimoCampo); if (!l.length) l.push(...tela.checks.filter(c => c.status === 'pendente' && c.k && $(c.k)).map(c => $(c.k))); if (!l.length) return $('folhas-t').scrollIntoView({ block: 'start' });
+    irPara(l.find(e => de && e !== de && de.compareDocumentPosition(e) & 4) || l.find(e => e !== de) || l[0]);
+  };
+  // Revisão antes do PDF: o que impede, o que falta e o que sai em branco.
+  const BRANCO = [['numero', 'número do plano'], ['cliente', 'cliente'], ['local', 'local'], ['descricao', 'descrição do serviço'], ['peca', 'nome da peça'], ['elaborador', 'quem elaborou'], ['aprovador', 'responsável técnico'], ['crea', 'CREA'], ['art', 'ART'], ['empresa', 'sua empresa'], ['g1_modelo', 'modelo do guindaste'], ['g2_modelo', 'modelo do guindaste 2']];
+  function revisar(r) {
+    const n = document.querySelectorAll('#form .falta').length, por = s => r.checks.filter(c => c.status === s), ruins = por('falha'), dev = por('atencao'), vagos = BRANCO.filter(([k]) => $(k) && !String(D[k] || '').trim());
+    const pend = por('pendente'); $('prox').textContent = n || pend.some(c => c.k && $(c.k)) ? 'Próximo dado' : 'Ver folhas'; if (!n && pend.length) $('kpi').textContent = `${pend.length > 1 ? pend.length + ' verificações pendentes' : '1 verificação pendente'}: ${pend[0].nome.toLowerCase()}`; if (n) $('kpi').textContent = `${n} ${n > 1 ? 'dados a preencher' : 'dado a preencher'}` + (r.guindastes.some(g => g.pior) ? '  |  ' + $('kpi').textContent : '');
+    const li = c => `<li><span>${esc(c.nome)}${c.g && r.dois ? ` (guindaste ${c.g})` : ''}: ${esc(semDado(c) ? 'falta o dado' : c.valor)}</span>${c.k && $(c.k) ? `<button type="button" class="ir" data-ir="${c.k}">Ir para o campo</button>` : ''}</li>`;
+    const h = '<h3>Revisão antes do PDF</h3>' + (D.exemplo ? '<p>Este é o exemplo. O PDF sai marcado para não usar em campo.</p>' : ruins.length ? `<p><b>Não execute este plano.</b> ${ruins.length > 1 ? ruins.length + ' critérios não são atendidos' : 'Um critério não é atendido'}:</p><ul>${ruins.map(li).join('')}</ul>` : '')
+      + (n ? `<p>${n > 1 ? `Faltam ${n} dados. O PDF sai` : 'Falta 1 dado. O PDF sai'} marcado como incompleto.</p><div class="a"><button type="button" data-rev="prox">Preencher o que falta</button></div>` : '')
+      + (!n && pend.length ? `<p>O plano ainda está incompleto. ${pend.length > 1 ? 'Estas verificações esperam' : 'Esta verificação espera'} um dado:</p><ul>${pend.map(li).join('')}</ul>` : '')
+      + (dev.length ? `<p>${dev.length > 1 ? dev.length + ' pontos pedem' : 'Um ponto pede'} atenção:</p><ul>${dev.map(li).join('')}</ul>` : '')
+      + (!D.exemplo && vagos.length ? `<p>Sai em branco no PDF: ${vagos.map(([k, t]) => `<button type="button" class="ir" data-ir="${k}">${t}</button>`).join(', ')}.</p>` : '')
+      + (!D.exemplo && !n && r.veredito === 'ok' ? '<p>Todos os critérios calculados foram atendidos. Falta a revisão e a assinatura do responsável técnico.</p>' : '');
+    if ($('rev')._h !== h) { $('rev').innerHTML = h; $('rev')._h = h; }
+  }
+  $('rev').onclick = e => { const k = e.target.dataset.ir; if (e.target.dataset.rev) $('prox').click(); else if (k && $(k)) irPara($(k)); };
+  // Plano novo começa pelo formulário. O desenho entra quando a peça tem peso e medidas.
+  const semPeca = () => !D.exemplo && !mapaJa && !Mapa.ativo(D) && !['peso', 'comprimento', 'largura', 'altura'].every(k => Calc.num(D[k], k === 'peso') > 0);
+  $('abremapa').onclick = () => { mapaJa = true; document.body.classList.remove('vazio'); atualizar(); $('vistas').querySelector('button').focus(); };
 
   // ---- Vista 3D ----
   let fotos = null, no3d = null, final3d = false, pede3d = null;
@@ -387,7 +422,7 @@
     if (!r.mapa.fim) final3d = false;
     if (!no3d) { no3d = document.createElement('div'); no3d.id = 'v3d'; no3d.innerHTML = '<div class="a" id="v3b"></div><p id="v3o"></p>'; no3d.addEventListener('click', e => {
       const s = e.target.dataset; if (s.v3) { pede3d = s.v3; ver3d(tela); } if (s.z3) Visor3d.zoom(+s.z3); if ('fim3' in s) { final3d = !final3d; ver3d(tela); }
-      if ('dxf' in s) { aviso('Montando o arquivo CAD.'); setTimeout(() => entregar(nomeArq() + '.dxf', new Blob([Modelo3d.dxf(Modelo3d.montar(tela, { d: D, final: final3d }))], { type: 'application/dxf' })), 30); }
+      if ('dxf' in s) { aviso('Montando o arquivo CAD.'); setTimeout(() => entregar(nomeArq() + '.dxf', new Blob([Modelo3d.dxf(Modelo3d.montar(tela, { d: tela.d, final: final3d }))], { type: 'application/dxf' })), 30); }
     }); }
     if (no3d.parentNode !== $('cena')) $('cena').replaceChildren(no3d);
     const foco = document.activeElement?.dataset?.v3 || null;
@@ -395,11 +430,13 @@
     if (foco) $('v3b').querySelector(`[data-v3=${foco}]`)?.focus();
     $('v3o').textContent = 'Arraste para girar, use dois dedos ou a roda para aproximar. ' + Folhas.origem(D, r);
     const v = pede3d; pede3d = null;
-    Visor3d.mostrar(no3d, r, D, { vista: v, final: final3d, vale: () => vista === 'iso' }).then(() => { if (tela === r) $('v3o').textContent = 'Arraste para girar, use dois dedos ou a roda para aproximar. ' + Folhas.origem(D, r) + ' ' + Folhas.creditos(r, D); }).catch(e => { console.error(e); vista === 'iso' && ($('cena').innerHTML = `<svg viewBox="0 0 1000 420" role="img" aria-label="Desenho do içamento">${iso(r, 0, 8, 1000, 408)}</svg>`); });
+    Visor3d.mostrar(no3d, r, r.d, { vista: v, final: final3d, vale: () => vista === 'iso' }).then(() => { if (tela === r) $('v3o').textContent = 'Arraste para girar, use dois dedos ou a roda para aproximar. ' + Folhas.origem(D, r) + ' ' + Folhas.creditos(r, D); }).catch(e => { console.error(e); vista === 'iso' && ($('cena').innerHTML = `<svg viewBox="0 0 1000 420" role="img" aria-label="Desenho do içamento">${iso(r, 0, 8, 1000, 408)}</svg>`); });
   }
   // Prévia com o desenho definitivo: só quando as folhas estão à vista e a pessoa parou de mexer.
   let previa = null, aVista = false, semTraco = false;
-  function preverDepois() { clearTimeout(previa); if (!aVista || semTraco) return; previa = setTimeout(async () => { const s = JSON.stringify(D), im = await fazerFotos(); if (!im) { semTraco = da3d(tela); return; } if (s === JSON.stringify(D)) { folhas = gerar(D, tela, im); $('folhas').innerHTML = folhas.join(''); } }, 900); }
+  function preverDepois() { clearTimeout(previa); if (!aVista || semTraco) return; previa = setTimeout(async () => { const s = JSON.stringify(D), t0 = performance.now(), im = await fazerFotos();
+    // Aparelho lento: a prévia deixa de se refazer sozinha. O PDF continua saindo com o desenho em traço.
+    if (performance.now() - t0 > 2500) { semTraco = true; $('exp').textContent = 'O PDF sai com estas folhas. Neste aparelho, o desenho em traço entra só ao baixar. Quem assina é o responsável técnico habilitado.'; } if (!im) { semTraco = da3d(tela); return; } if (s === JSON.stringify(D)) { folhas = gerar(D, tela, im); $('folhas').innerHTML = folhas.join(''); } }, 900); }
   if ('IntersectionObserver' in window) new IntersectionObserver(l => { aVista = l.at(-1).isIntersecting; if (aVista && tela && fotos?.s !== JSON.stringify(D)) preverDepois(); }).observe($('folhas'));
   // Imagens do modelo para o PDF. Se o aparelho não tiver 3D, as folhas saem com o desenho simples.
   async function fazerFotos() {
@@ -407,8 +444,8 @@
     try {
       // 3 pontos de imagem por ponto do papel, na proporção exata de cada quadro da folha.
       const K = 3, tres = [{ w: 1167, h: 797, tipo: 'cima', margem: [.11, .07, .1, .07] }, { w: 1167, h: 801, tipo: 'corte', foco: /^(?!OBSTACULOS)/, margem: [.14, .1, .06, .1] }, { w: 1167, h: 1604, tipo: 'iso', margem: [.07, .05, .05, .05] }], n = r.guindastes.length;
-      const ini = await Visor3d.traco(r, D, false, [...tres, ...r.guindastes.map((g, k) => ({ w: 1167, h: Math.round((n > 1 ? k ? 251 : 249.1 : 500.1) * K), tipo: 'frente', so: new RegExp(`^(PECA|LINGAS_${g.i}|CABO_${g.i})$`), foco: new RegExp(`^(PECA|LINGAS_${g.i})$`), margem: [.2, .06, .05, .06] }))]);
-      fotos = { s, ini: ini.slice(0, 3), amarra: ini.slice(3), fim: r.hdest > 0 || r.mapa.fim ? await Visor3d.traco(r, D, true, tres) : null, livre: await Visor3d.foto(r, D, 2100, 1190) };
+      const ini = await Visor3d.traco(r, r.d, false, [...tres, ...r.guindastes.map((g, k) => ({ w: 1167, h: Math.round((n > 1 ? k ? 251 : 249.1 : 500.1) * K), tipo: 'frente', so: new RegExp(`^(PECA|LINGAS_${g.i}|CABO_${g.i})$`), foco: new RegExp(`^(PECA|LINGAS_${g.i})$`), margem: [.2, .06, .05, .06] }))]);
+      fotos = { s, ini: ini.slice(0, 3), amarra: ini.slice(3), fim: r.hdest > 0 || r.mapa.fim ? await Visor3d.traco(r, r.d, true, tres) : null, livre: await Visor3d.foto(r, r.d, 2100, 1190) };
     } catch (e) { console.error(e); fotos = null; }
     if (vista === 'iso') ver3d(tela); return fotos;
   }
@@ -494,7 +531,7 @@
     return ls.map(l => {
       const v = String(l).replace('.', ','), atual = Calc.num(D[p + 'lanca'], false) === l, d = atual ? D : { ...D, [p + 'lanca']: v };
       if (!atual) for (const c of ['angulo', 'cabo', 'cmax', 'cmin']) delete d[p + c];
-      const g = calcular(d, geo).guindastes[i - 1];
+      const g = calcular(Faixas.limpar(d), geo).guindastes[i - 1];
       const nota = !g.rmax ? '' : !g.cmax || !g.cmin ? 'fora da tabela' : g.folgaAlt < 0 ? 'baixa demais' : g.folgaLanca < 0 ? 'encosta na peça' : g.pior ? f(g.pior) + '% da capacidade' : f(g.cmax, 0) + ' kg de capacidade';
       return [v, `${f(l, 2)} m${nota ? ': ' + nota : ''}`, atual];
     });
@@ -612,7 +649,7 @@
     if ('alinha' in s) { passo(); Mapa.soltar(D); for (const g of [1, 2]) if (D[`g${g}_rmin`]) delete D[`g${g}_rmin`]; montar(); }
   });
 
-  const carregar = d => { medida = null; movefoto = false; feitos = []; sim = null; D = d; nomeando = null; manter = false; aba = 0; delete achados[1]; delete achados[2]; montar(); };
+  const carregar = d => { medida = null; movefoto = false; feitos = []; sim = null; D = d; nomeando = null; manter = false; aba = 0; mapaJa = false; ultimoCampo = null; delete achados[1]; delete achados[2]; montar(); };
   const confirmar = (t, fn) => { $('confmsg').textContent = t; $('conf').hidden = false; acao = fn; $('sim').focus(); };
   const trocar = (t, fn) => D.exemplo ? fn() : confirmar(t, fn);
 
@@ -655,11 +692,11 @@
     if (s.tiramanual) { delete D[s.tiramanual]; montar(); }
     if (e.target.id === 'ps_usa') { const p = pesoCalc(), antes = { ...D }; if (!p) return; D.peso = String(Math.ceil(p)); D.origem = 'estimado'; if (!(Calc.num(D.margem, false) >= 10)) D.margem = '10'; montar(); $('d_sel_peca').open = true; $('peso').focus(); aviso('Peso preenchido como estimado, com margem de 10% ou mais.', () => { D = antes; montar(); }); }
     if (e.target.id === 'tiralogo') { delete D.logo; montar(); }
-    if (s.nomear || s.cancela) { nomeando = s.nomear || null; const z = s.nomear || s.cancela, el = document.querySelector(`.sl[data-z="${z}"]`); el.innerHTML = el._h = barra(z); (s.nomear ? $('nome_' + z) : $(z)).focus(); }
+    if (s.nomear || s.cancela) { nomeando = s.nomear || null; const z = s.nomear || s.cancela, el = document.querySelector(`.sl[data-z="${z}"]`); el.innerHTML = el._h = barra(z); (s.nomear ? $('nome_' + z) : $(z) || el.querySelector('button'))?.focus(); }
     if (s.ok) salvarItem(s.ok, $('nome_' + s.ok).value);
     if (s.atualiza) { const it = Cad.item(D[s.atualiza]); if (it) salvarItem(s.atualiza, it.nome, it.id); }
   });
-  $('lista').addEventListener('toggle', e => { if (e.target.id === 'bons') okAberto = e.target.open; }, true);
+  $('lista').addEventListener('toggle', e => { if (e.target.id === 'bons') okAberto = e.target.open; if (e.target.id === 'espera') esperaAberto = e.target.open; }, true);
   $('form').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id.startsWith('ach_r')) { e.preventDefault(); return acharGuindaste(+e.target.id.slice(5)); } if (e.key === 'Enter' && e.target.id.startsWith('nome_')) { e.preventDefault(); salvarItem(e.target.id.slice(5), e.target.value); } });
   addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => atualizar(), 200); });
   $('sim').onclick = () => { $('conf').hidden = true; acao(); };

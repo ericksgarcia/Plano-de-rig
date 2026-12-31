@@ -41,7 +41,7 @@
     const pts = [];
     for (const l of linhas) {
       const t = l.split(/[\s;|]+/), raio = num(t[0], false), vazio = /^[-x*]+$/i.test(t[col] || ''), c = cap(t[col]);
-      if (t.length !== ncol || !(raio > 0) || (!vazio && !(c > 0))) return { erro: 'Não entendi a linha "' + l.slice(0, 40) + '".' };
+      if (t.length !== ncol || !(raio > 0) || (!vazio && !(c > 0)) || raio > 200 || c > 5e6) return { erro: 'Não entendi a linha "' + l.slice(0, 40) + '".' };
       pts.push([raio, vazio ? null : c]);
     }
     if (!pts.length) return { erro: 'A tabela não tem linhas de raio.' };

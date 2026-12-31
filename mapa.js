@@ -1,6 +1,6 @@
 // Mapa do içamento: posições em metros (x para a direita, y para baixo) e o que sai delas: raios, folgas e setor da lança.
 (function (raiz) {
-  const Calc = raiz.Calc || require('./calc.js'), Nr18 = raiz.Nr18 || require('./nr18.js'), Modelos = raiz.Modelos || require('./modelos.js'), num = t => Calc.num(t, false), f = Calc.f, rad = g => g * Math.PI / 180;
+  const Calc = raiz.Calc || require('./calc.js'), Faixas = raiz.Faixas || require('./faixas.js'), Nr18 = raiz.Nr18 || require('./nr18.js'), Modelos = raiz.Modelos || require('./modelos.js'), num = t => Calc.num(t, false), f = Calc.f, rad = g => g * Math.PI / 180;
   const CHAVES = ['via', 'p_x', 'p_y', 'p_giro', 'f_x', 'f_y', 'f_giro', ...[1, 2].flatMap(i => ['x', 'y', 'giro'].map(k => `g${i}_${k}`))];
   // Foto do local (drone, satélite ou planta) atrás do mapa: imagem, largura real em metros, altura/largura e centro.
   const FOTO = ['foto', 'foto_w', 'foto_p', 'foto_x', 'foto_y'];
@@ -207,14 +207,16 @@
     });
   }
   // Ponto único de cálculo da tela: mapa, contas e obstáculos.
-  function analisar(d) {
-    const obs = obstaculos(d);
+  function analisar(plano) {
+    // As contas usam uma cópia sem números impossíveis; o que o mapa muda volta para o plano.
+    const d = Faixas.limpar(plano), antes = { ...d }, obs = obstaculos(d);
     if (obs.length && !ativo(d)) fixar(d);
     if (obs.some(o => o.t === 'rede')) d.rede = 'sim';
     const geo = sincronizar(d), r = Calc.calcular(d, geo); r.mapa = layout(d); r.geo = geo;
     if (obs.some(o => o.t === 'rede')) for (const c of r.checks) if (c.nome === 'Rede elétrica próxima') c.nota = 'Exige análise pela NR-10 antes de içar.';
     if (geo) r.checks.push(...riscos(r.mapa, r));
-    r.checks.push(...Nr18.verificacoes(d, r));
+    r.checks.push(...Nr18.verificacoes(d, r), ...Faixas.verificacoes(plano)); r.d = d;
+    for (const k of new Set([...Object.keys(d), ...Object.keys(antes)])) if (d[k] !== antes[k]) { if (k in d) plano[k] = d[k]; else delete plano[k]; }
     r.veredito = Calc.veredito(r.checks);
     return r;
   }

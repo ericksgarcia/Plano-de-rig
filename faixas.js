@@ -1,0 +1,52 @@
+// Confere cada número digitado: se dá para ler, se é possível e se é comum. Pega erro de digitação e de unidade.
+(function (raiz) {
+  const num = (raiz.Calc || require('./calc.js')).num;
+  const KG = 'O campo é em kg. 18 toneladas: digite 18000.', T = 'O campo é em toneladas. 500 kg: digite 0,5.', M = 'O campo é em metros. 250 cm: digite 2,5.', CM = 'O campo é em centímetros. 1,40 m: digite 140.', MS = 'O campo é em m/s. Para passar de km/h, divida por 3,6.';
+  // chave: [nome, mínimo comum, máximo comum, máximo possível, dica, unidade]
+  const GERAL = {
+    peso: ['Peso da peça', 50, 600000, 2e6, KG, 'kg'], margem: ['Margem sobre o peso', 0, 50, 200, '', '%'], comprimento: ['Comprimento da peça', .1, 60, 200, M, 'm'], largura: ['Largura da peça', .05, 15, 200, M, 'm'], altura: ['Altura da peça', .05, 30, 200, M, 'm'],
+    pega: ['Altura dos pontos de pega', 0, 30, 200, M, 'm'], sobe: ['Quanto a base vai subir', 0, 80, 200, M, 'm'], hdest: ['Altura do apoio final', 0, 60, 200, M, 'm'], d1: ['Centro de gravidade ao gancho 1', .05, 30, 200, M, 'm'], d2: ['Centro de gravidade ao gancho 2', .05, 30, 200, M, 'm'],
+    solo: ['Resistência do solo', .2, 30, 1000, 'O campo é em kg/cm². Para passar de kPa, divida por 98.', 'kg/cm²'], incl: ['Inclinação do terreno', 0, 15, 100, '', '%'], calco: ['Calço por patola', 0, 150, 1000, CM, 'cm'], ventoprev: ['Vento previsto', 0, 30, 400, 'Confira a unidade do vento.', ''], limite: ['Limite de utilização', 30, 100, 100, 'Não pode passar de 100%.', '%']
+  };
+  const GUIN = {
+    nominal: ['Capacidade nominal', 1, 1500, 5000, T, 't'], contrapeso: ['Contrapeso', 0, 300, 2000, T, 't'], bc: ['Base de apoio: comprimento', 2, 16, 40, M, 'm'], bl: ['Base de apoio: largura', 1.5, 16, 40, M, 'm'], jib: ['Desconto por jib', 0, 10000, 1e5, KG, 'kg'], vento: ['Vento máximo do fabricante', 5, 20, 60, MS, 'm/s'],
+    moitao: ['Peso do moitão', 0, 10000, 1e5, KG, 'kg'], capmoitao: ['Capacidade do moitão', .5, 1000, 5000, T, 't'], roldanas: ['Número de roldanas', 1, 30, 60, '', ''], capperna: ['Capacidade por perna de cabo', 500, 30000, 2e5, KG, 'kg'], ckgm: ['Peso do cabo', .2, 15, 100, 'O campo é em kg por metro.', 'kg/m'],
+    pesog: ['Peso do guindaste', 3000, 200000, 2e6, KG, 'kg'], cauda: ['Raio de giro do contrapeso', 1, 10, 30, M, 'm'], lanca: ['Comprimento da lança', 3, 120, 250, M, 'm'], angulo: ['Ângulo da lança', 10, 86, 90, 'Medido a partir da horizontal.', 'graus'], rmax: ['Raio máximo', 1, 100, 200, M, 'm'], rmin: ['Raio mínimo', 1, 100, 200, M, 'm'],
+    cmax: ['Capacidade no raio máximo', 50, 1.2e6, 5e6, KG, 'kg'], cmin: ['Capacidade no raio mínimo', 50, 1.2e6, 5e6, KG, 'kg'], hgancho: ['Altura do gancho', .5, 120, 250, M, 'm'], passadas: ['Passadas de cabo', 1, 24, 60, '', ''], cabo: ['Cabo da ponta ao moitão', .5, 150, 500, M, 'm'], patola: ['Carga por patola', 300, 300000, 3e6, KG, 'kg'],
+    pernas: ['Número de pernas', 1, 4, 16, '', ''], lcomp: ['Comprimento da perna', .3, 30, 100, M, 'm'], lkgm: ['Peso de cada perna', .05, 60, 500, 'O campo é em kg por metro.', 'kg/m'], lcap: ['Capacidade do conjunto', .1, 500, 5000, T, 't'], lang: ['Ângulo máximo da linga', 15, 60, 90, 'Medido a partir da vertical.', 'graus'], manilha: ['Capacidade de cada manilha', .3, 500, 5000, T, 't'],
+    outros: ['Peso de manilhas e outros', 0, 20000, 5e5, KG, 'kg'], vao: ['Distância entre os pontos de pega', 0, 15, 100, M, 'm'], dqtd: ['Dormentes por patola', 1, 20, 100, '', ''], dcomp: ['Comprimento do dormente', 30, 600, 3000, CM, 'cm'], dlarg: ['Largura do dormente', 8, 300, 3000, CM, 'cm']
+  };
+  const POS = /^(p|f|g[12]|foto)_(x|y|w|giro)$/;
+  const regra = k => GERAL[k] || (/^g[12]_/.test(k) ? GUIN[k.slice(3)] : null);
+  const chaves = [...Object.keys(GERAL), ...[1, 2].flatMap(i => Object.keys(GUIN).map(k => `g${i}_${k}`))];
+  const mil = new Set(['kg']), pt = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+  // null: nada a dizer. erro: não entra na conta. aviso: entra, mas pede confirmação.
+  function ver(k, d) {
+    const r = regra(k), s = String(d[k] ?? '').trim(); if (!r || !s) return null;
+    const [, min, max0, teto, dica, un] = r, v = num(s, mil.has(un)), u = un ? ' ' + un : '';
+    if (v == null) return { nivel: 'erro', t: /^-/.test(s) ? 'Não pode ser negativo.' : 'Digite só o número, como 8,5.' };
+    if (v > teto) return { nivel: 'erro', t: `${pt(v)}${u} não é possível aqui. ${dica}`.trim() };
+    if (d['ok_' + k] === s) return null;
+    const max = k === 'ventoprev' && d.ventoun === 'km/h' ? 108 : max0;
+    if (v < min || v > max) return { nivel: 'aviso', t: `${pt(v)}${u} é um valor fora do comum. ${dica || 'Confira.'}`.trim() };
+    if (k === 'pega') { const a = num(d.altura, false); if (a > 0 && v > a * 1.001) return { nivel: 'aviso', t: `Fica acima do topo da peça, que tem ${pt(a)} m.` }; }
+    return null;
+  }
+  // Cópia do plano sem os números impossíveis: eles contam como dado que falta.
+  function limpar(d) {
+    const l = { ...d };
+    for (const k of chaves) if (l[k] && ver(k, d)?.nivel === 'erro') l[k] = '';
+    for (const k in l) if (POS.test(k) && Math.abs(parseFloat(String(l[k]).replace(',', '.'))) > 1000) delete l[k];
+    return l;
+  }
+  // Campos que valem neste plano: sem guindaste 2 quando é um só, sem o que o munck não usa.
+  const SO_GUIN = new Set(['contrapeso', 'cauda', 'capperna', 'ckgm', 'lanca', 'angulo', 'passadas', 'cabo', 'roldanas']);
+  const vale = (k, d) => !(/^g2_|^d[12]$/.test(k) && d.qtd !== '2') && !(k === 'hdest' && (!d.destino || d.destino === 'piso')) && !(/^g\d_/.test(k) && (d[k.slice(0, 3) + 'equip'] === 'munck' ? SO_GUIN.has(k.slice(3)) : k.endsWith('hgancho'))) && !(k.endsWith('manilha') && d[k.slice(0, 3) + 'usaman'] === 'nao');
+  function verificacoes(d) {
+    return chaves.filter(k => d[k] && vale(k, d)).map(k => [k, ver(k, d)]).filter(x => x[1]).map(([k, a]) => ({
+      g: /^g\d_/.test(k) ? +k[1] : 0, nome: 'Conferir: ' + regra(k)[0].charAt(0).toLowerCase() + regra(k)[0].slice(1), status: a.nivel === 'erro' ? 'pendente' : 'atencao', valor: String(d[k]).trim().slice(0, 24), limite: 'valor possível e comum', nota: a.t, k,
+      conf: a.nivel === 'aviso' ? { rot: 'O valor está certo', t: '', v: { ['ok_' + k]: String(d[k]).trim() } } : undefined }));
+  }
+  raiz.Faixas = { ver, limpar, vale, verificacoes, chaves };
+  if (typeof module !== 'undefined') module.exports = raiz.Faixas;
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -48,6 +48,12 @@ Em **3D**, arraste para girar e use a roda ou dois dedos para aproximar. A vista
 - Nas máquinas com medidas, o mapa usa a posição real das patolas, que não é centrada no giro, e o caminhão inteiro, com cabine.
 - A ponta da lança segue a conta do plano, que supõe o pé da lança a 2,5 m do piso e no centro do giro.
 
+## Ajuda para não errar
+
+- **Próximo dado**, na faixa amarela, leva ao próximo campo que falta.
+- Cada número é conferido ao digitar (`faixas.js`). Valor impossível não entra na conta; valor fora do comum, como 18 kg para uma máquina de 18 t, vira ponto de atenção até alguém confirmar em **O valor está certo**.
+- **Revisão antes do PDF** lista o que reprova, o que falta e o que sai em branco.
+
 ## Folhas do PDF
 
 O PDF sai como prancha de desenho técnico: moldura com grade, logotipo, carimbo e tabelas numeradas. Primeiro vem uma folha por guindaste, as vistas de topo, corte e isométrica em traço, a posição final, o detalhe de patolamento e amarração e as considerações. Depois vêm os anexos: vista 3D, mapa do local, diagrama de alcance, curva de carga, memória de cálculo, verificações, sequência da operação, análise de risco, lista de verificação, plano de carga NR-18, conferência em campo, condições gerais e foto da página do manual. A situação do plano aparece no alto de todas as folhas.
@@ -95,6 +101,7 @@ As fontes da biblioteca, o que falta e os outros manuais estão em `MANUAIS.md`.
 - `visor3d.js`: tela 3D e imagens do PDF
 - `desenhos.js`: vistas 3D, corte, topo e diagrama de alcance
 - `sw.js`, `manifest.webmanifest`: uso sem internet e instalação
+- `faixas.js`: valores possíveis e comuns de cada campo
 - `folhas.js`: folhas do PDF
 - `app.js`: formulário
 - `testes/`: rode com `node --test testes/*.test.js`
