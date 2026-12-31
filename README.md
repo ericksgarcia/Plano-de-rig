@@ -37,9 +37,20 @@ O vento pode ser digitado em km/h ou m/s. Se veio da previsão do tempo, que val
 - **Copiar link do plano**: só com o app publicado em um site. O plano vai dentro do próprio link, sem fotos nem logotipo. Quem tiver o link vê os dados.
 - Publicado em um site, abre sem internet depois da primeira visita e pode ser instalado no celular.
 
+## Vista 3D e arquivo CAD
+
+Em **3D**, arraste para girar e use a roda ou dois dedos para aproximar. A vista mostra guindaste, lança, patolas, dormentes, lingas, peça, obstáculos e a foto do local, em escala.
+
+- 27 dos 28 modelos da biblioteca usam as medidas do manual do fabricante (`modelos.js`): eixos, base de patolas, pino da lança, altura, largura e raio do contrapeso. O SANY STC800T5 e qualquer outra máquina saem com desenho genérico. Muncks também são genéricos.
+- Onde o manual não cota uma medida, ela foi tirada da proporção do desenho. A lista está em `modelos.js` e a folha 3D do PDF avisa.
+- Os desenhos são nossos. Nenhum arquivo ou desenho dos fabricantes está no projeto, e os detalhes são simplificados.
+- **Baixar CAD 3D (DXF)**: arquivo em metros, com camadas separadas, para AutoCAD e similares.
+- Nas máquinas com medidas, o mapa usa a posição real das patolas, que não é centrada no giro, e o caminhão inteiro, com cabine.
+- A ponta da lança segue a conta do plano, que supõe o pé da lança a 2,5 m do piso e no centro do giro.
+
 ## Folhas do PDF
 
-Resumo, dados de cada guindaste, corte, posição final, topo, diagrama de alcance, patolamento e amarração, curva de carga, memória de cálculo, verificações, sequência da operação, análise de risco, lista de verificação do equipamento, plano de carga NR-18, conferência em campo, condições gerais e foto da página do manual. Sequência, riscos e conferência são gerados em `campo.js` com os números do plano; a equipe completa no local.
+Resumo, vistas 3D, dados de cada guindaste, corte, posição final, topo, diagrama de alcance, patolamento e amarração, curva de carga, memória de cálculo, verificações, sequência da operação, análise de risco, lista de verificação do equipamento, plano de carga NR-18, conferência em campo, condições gerais e foto da página do manual. Sequência, riscos e conferência são gerados em `campo.js` com os números do plano; a equipe completa no local.
 
 **Pedir os dados que faltam** monta a mensagem para o cliente ou para o dono do guindaste.
 
@@ -75,9 +86,12 @@ As fontes da biblioteca, o que falta e os outros manuais estão em `MANUAIS.md`.
 - `calc.js`: contas e verificações
 - `nr18.js`: conteúdo exigido pela NR-18 e lista de verificação
 - `mapa.js`: posições, raios e folgas tirados do mapa
+- `modelos.js`: medidas dos guindastes, com a página do manual
+- `modelo3d.js`: sólidos 3D e arquivo DXF
+- `visor3d.js`: tela 3D e imagens do PDF
 - `desenhos.js`: vistas 3D, corte, topo e diagrama de alcance
 - `sw.js`, `manifest.webmanifest`: uso sem internet e instalação
 - `folhas.js`: folhas do PDF
 - `app.js`: formulário
 - `testes/`: rode com `node --test testes/*.test.js`
-- `lib/`: jsPDF 2.5.2 e svg2pdf.js 2.2.4 (licença MIT)
+- `lib/`: jsPDF 2.5.2, svg2pdf.js 2.2.4 e three.js 0.160.1 (licença MIT)

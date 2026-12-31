@@ -174,3 +174,6 @@ Cuidados:
 - [XCMG QY70K, Lopa](https://lopa.com.br/wp-content/uploads/2024/09/TABELA-DE-CARGA-XCMG-70-TON-QY70K-3-28-08-24.pdf): o certificado do site está errado. Há outra tabela do QY70K na lista, da Sistermi.
 - Tadano GR (www.tadano.com): o site recusou o acesso.
 
+## Medidas dos desenhos 3D
+
+As medidas em `modelos.js` vieram dos mesmos manuais. O campo `pag` é a página do PDF e `est` lista o que o manual não cota e foi tirado da proporção do desenho. O manual do SANY STC800T5 não traz cotas, por isso ele sai com desenho genérico.

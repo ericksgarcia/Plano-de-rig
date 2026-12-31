@@ -206,6 +206,7 @@
       : `<p>${a.perto ? `Nenhum guindaste da lista serve a ${esc(a.r)} m. Chegando a ${f(a.perto)} m da peça, ${a.quantos > 1 ? a.quantos + ' modelos servem' : 'um modelo serve'}.` : 'Nenhum guindaste da lista serve. Aproxime o guindaste, reduza a altura ou divida a carga entre dois.'}</p>`;
     return h + '</div>';
   }
+  Biblioteca.forEach(Modelos.completar);
   const frota = () => { const m = Cad.lista('guindaste').map(o => ({ ...o, meu: true })), ids = new Set(m.map(o => o.id)); return [...m, ...Biblioteca.filter(b => !ids.has(b.id))]; };
   function acharGuindaste(i) {
     const r = $('ach_r' + i).value.trim(), R = Calc.num(r, false);
@@ -353,7 +354,8 @@
     for (const g of r.guindastes) for (const k of CONTAS) { const e = $(`g${g.i}_${k}`), v = D[e?.id] || ''; if (e && e !== document.activeElement && e.value !== v) e.value = v; }
     $('intro').textContent = D.exemplo ? 'Exemplo fictício: arraste os guindastes para testar. Clique em Novo plano para fazer o seu.' : 'Arraste os guindastes e a peça no mapa. Raio, capacidade e folgas mudam na hora.';
     if (vista === 'mapa') desenharMapa(r, LC, leve);
-    else $('cena').innerHTML = `<svg viewBox="0 0 ${LC} 420" role="img" aria-label="Desenho do içamento">${{ iso, corte, alcance }[vista](r, 0, 8, LC, 408, vista === 'alcance' ? D : undefined)}</svg>`;
+    else if (vista === 'iso') ver3d(r);
+    else $('cena').innerHTML = `<svg viewBox="0 0 ${LC} 420" role="img" aria-label="Desenho do içamento">${{ corte, alcance }[vista](r, 0, 8, LC, 408, vista === 'alcance' ? D : undefined)}</svg>`;
     $('mover').hidden = vista !== 'mapa'; if (vista === 'mapa') painelMapa(r, leve);
     $('ver').className = 'b ' + r.veredito;
     $('vt').textContent = { falha: 'Não executar: há critério não atendido', pendente: 'Incompleto: faltam dados', atencao: 'Há pontos de atenção a resolver', ok: 'Critérios calculados atendidos' }[r.veredito];
@@ -370,9 +372,34 @@
     $('nav').innerHTML = [...document.querySelectorAll('#form fieldset')].map(s => { const n = s.querySelectorAll('.falta').length; return `<button type="button" data-aba="${s.id.slice(1)}"${+s.id.slice(1) === aba ? ' aria-current="step"' : ''}>${esc(s.querySelector('legend').textContent.replace(/^\d+\. /, ''))}${n ? ` <b>${n} a preencher</b>` : ''}</button>`; }).join('') + '<button type="button" data-folhas>Folhas e PDF</button>';
     document.querySelectorAll('#form summary').forEach(s => { const n = s.parentNode.querySelectorAll('.falta').length; s.dataset.n = n ? n + ' a preencher' : ''; });
     barras(); pedir();
-    folhas = gerar(D, r);
+    folhas = gerar(D, r, fotos?.s === JSON.stringify(D) ? fotos : null);
     $('folhas').innerHTML = folhas.join('');
     if (!gravar('rig-plano', D) && !cheio) { cheio = true; aviso('O navegador está sem espaço para guardar este plano. Baixe o arquivo do plano para não perder.'); }
+  }
+
+  // ---- Vista 3D ----
+  let fotos = null, no3d = null, final3d = false, pede3d = null;
+  const da3d = r => r.larg && r.alt && r.comp && r.sobe != null && r.guindastes.every(g => g.rmax && g.lanca && g.angulo && g.ponta && g.bc && g.bl);
+  function ver3d(r) {
+    if (!da3d(r)) { $('cena').innerHTML = `<svg viewBox="0 0 1000 420" role="img" aria-label="Desenho do içamento">${iso(r, 0, 8, 1000, 408)}</svg>`; return; }
+    if (!r.mapa.fim) final3d = false;
+    if (!no3d) { no3d = document.createElement('div'); no3d.id = 'v3d'; no3d.innerHTML = '<div class="a" id="v3b"></div><p id="v3o"></p>'; no3d.addEventListener('click', e => {
+      const s = e.target.dataset; if (s.v3) { pede3d = s.v3; ver3d(tela); } if (s.z3) Visor3d.zoom(+s.z3); if ('fim3' in s) { final3d = !final3d; ver3d(tela); }
+      if ('dxf' in s) { aviso('Montando o arquivo CAD.'); setTimeout(() => entregar(nomeArq() + '.dxf', new Blob([Modelo3d.dxf(Modelo3d.montar(tela, { d: D, final: final3d }))], { type: 'application/dxf' })), 30); }
+    }); }
+    if (no3d.parentNode !== $('cena')) $('cena').replaceChildren(no3d);
+    const foco = document.activeElement?.dataset?.v3 || null;
+    $('v3b').innerHTML = [['livre', 'Perspectiva'], ['lateral', 'Lateral'], ['cima', 'De cima'], ['frente', 'De frente']].map(([k, t]) => `<button type="button" data-v3="${k}">${t}</button>`).join('') + '<button type="button" data-z3=".8" aria-label="Aproximar">+</button><button type="button" data-z3="1.25" aria-label="Afastar">-</button>' + (r.mapa.fim ? `<button type="button" data-fim3 aria-pressed="${final3d}">Posição final</button>` : '') + '<button type="button" data-dxf>Baixar CAD 3D (DXF)</button>';
+    if (foco) $('v3b').querySelector(`[data-v3=${foco}]`)?.focus();
+    $('v3o').textContent = 'Arraste para girar, use dois dedos ou a roda para aproximar. ' + Folhas.origem(D, r);
+    const v = pede3d; pede3d = null;
+    Visor3d.mostrar(no3d, r, D, { vista: v, final: final3d, vale: () => vista === 'iso' }).catch(e => { console.error(e); vista === 'iso' && ($('cena').innerHTML = `<svg viewBox="0 0 1000 420" role="img" aria-label="Desenho do içamento">${iso(r, 0, 8, 1000, 408)}</svg>`); });
+  }
+  // Imagens do modelo para o PDF. Se o aparelho não tiver 3D, as folhas saem com o desenho simples.
+  async function fazerFotos() {
+    const s = JSON.stringify(D), r = tela; if (!da3d(r)) return null; if (fotos?.s === s) return fotos;
+    try { fotos = { s, resumo: await Visor3d.foto(r, D, 1440, 1300), livre: await Visor3d.foto(r, D, 2100, 1190), lateral: await Visor3d.foto(r, D, 1160, 1290, 'lateral'), cima: await Visor3d.foto(r, D, 1160, 1290, 'cima') }; } catch (e) { console.error(e); fotos = null; }
+    if (vista === 'iso') ver3d(tela); return fotos;
   }
 
   // ---- Mapa: arrastar guindastes e peça ----
@@ -649,6 +676,7 @@
   async function fazerPdf(bt, fim) {
     clearTimeout(timer); atualizar(); bt.disabled = true; aviso('Gerando o PDF.');
     try {
+      const im = await fazerFotos(); if (im) { folhas = gerar(D, tela, im); $('folhas').innerHTML = folhas.join(''); }
       const doc = new jspdf.jsPDF({ orientation: 'landscape', unit: 'pt', format: [842, 595], compress: true });
       doc.setProperties({ title: 'Plano de movimentação de carga ' + (D.numero || '') });
       for (const [i, s] of folhas.entries()) { if (i) doc.addPage([842, 595], 'landscape'); await svg2pdf.svg2pdf(new DOMParser().parseFromString(s, 'image/svg+xml').documentElement, doc, { x: 0, y: 0, width: 842, height: 595 }); }

@@ -47,12 +47,12 @@
     s += peca(r, px(h), py(z), e);
     r.guindastes.forEach((g, k) => {
       const c = k ? h + b.rmax : 0, d = k ? -1 : 1, q = x => px(c + d * x), m = g.bc / 2;
-      const caixa = (xa, xb, ya, yb, o) => { const u = q(xa), n = q(xb); return R(Math.min(u, n), py(yb), Math.abs(n - u), (yb - ya) * e, o); };
+      const caixa = (xa, xb, ya, yb, o) => { const u = q(xa), n = q(xb); return R(Math.min(u, n), py(yb), Math.abs(n - u), (yb - ya) * e, o); }, du = r.mapa?.g[k]?.du || 0;
       const poli = (ps, o) => P(ps.map(t => [q(t[0]), py(t[1])]), o);
       // Chassi, cabine de estrada e rodas
       s += caixa(-m * 1.4, m * 1.05, 1.05, 1.65, { f: AM }) + poli([[-m * 1.4, .7], [-m * 1.72, .7], [-m * 1.72, 1.7], [-m * 1.62, 2.7], [-m * 1.32, 2.7], [-m * 1.32, 1.05], [-m * 1.4, 1.05]], { f: AM }) + poli([[-m * 1.68, 1.75], [-m * 1.6, 2.5], [-m * 1.42, 2.5], [-m * 1.42, 1.75]], { f: VI });
       for (const w of [-1.32, -.72, .28, .7]) s += C(q(w * m), py(.55), .55 * e, { f: PR }) + C(q(w * m), py(.55), .25 * e, { f: CZ });
-      for (const w of [-m, m]) s += caixa(w - .1, w + .1, .35, 1.35, { f: '#ddd' }) + caixa(w - .3, w + .3, .2, .35, { f: '#555' }) + caixa(w - .7, w + .7, 0, .2, { f: '#a8865a' });
+      for (const w of [du - m, du + m]) s += caixa(w - .1, w + .1, .35, 1.35, { f: '#ddd' }) + caixa(w - .3, w + .3, .2, .35, { f: '#555' }) + caixa(w - .7, w + .7, 0, .2, { f: '#a8865a' });
       // Superestrutura, contrapeso e cabine de operação
       if (g.munck) s += caixa(-.35, .35, 1.65, PE_LANCA, { f: '#555' }) + caixa(.6, m * 1.05 + 1.5, 1.65, 1.95, { f: '#8b9aa3' });
       else s += caixa(-.9, .9, 1.65, 1.9, { f: '#555' }) + caixa(-2.6, 1.2, 1.9, 2.35, { f: AM }) + caixa(-3, -1.7, 1.9, 3.05, { f: PR });
@@ -115,12 +115,12 @@
         else for (const v of [-c / 2, 0, c / 2]) corpos.push([prof(o, 0, v), linha([...loc(o, 0, v), 0], [...loc(o, 0, v), h + .5], { w: 2.5, c: '#5d4c37' }) + (v < c / 2 ? [-.6, 0, .6].map(u => linha([...loc(o, u, v), h], [...loc(o, u, v + c / 2), h], { w: 1, c: '#b3261e' })).join('') : '')]);
       }
       r.guindastes.forEach((g, k) => {
-        const o = m.g[k], [hx, hy] = m.gancho(m.ini, k), raio = Math.hypot(hx - o.x, hy - o.y), h = g.bc / 2, l = g.bl / 2;
+        const o = m.g[k], [hx, hy] = m.gancho(m.ini, k), raio = Math.hypot(hx - o.x, hy - o.y), h = g.bc / 2, l = g.bl / 2, du = o.du || 0;
         const t = { x: o.x, y: o.y, a: o.lanca }; // parte que gira com a lança
         const circ = arco((p, q) => pj(o.x + g.rmax * p, o.y + g.rmax * q, 0));
         circ.forEach((p, i) => { if (i % 2) { const n = circ[(i + 1) % N]; chao += L(p[0], p[1], n[0], n[1], { c: '#777' }); } });
         const la = -Math.sin(o.a) + Math.cos(o.a) >= 0 ? 1 : -1, meio = fundo(o), apoios = [], alto = [];
-        for (const u of [-h, h]) for (const s of [-1, 1]) {
+        for (const u of [du - h, du + h]) for (const s of [-1, 1]) {
           apoios.push([prof(o, u, s * l), cx(o, u - .7, u + .7, s * l - .4, s * l + .4, 0, .2, MA) + cx(o, u - .15, u + .15, s * l - .15, s * l + .15, .2, 1.3, BR)]);
           apoios.push([prof(o, u, s * (l + 1.25) / 2) - .01, cx(o, u - .16, u + .16, Math.min(s * l, s * 1.25), Math.max(s * l, s * 1.25), 1.05, 1.35, AMs)]);
         }
@@ -181,7 +181,7 @@
   // Janela do mapa: tudo o que importa, com folga em volta para arrastar.
   function janela(r, X, Y, W, H, folga, raios) {
     const m = r.mapa, ps = [...m.peca(m.ini), ...(m.fim ? m.peca(m.fim) : []), ...m.poses.map(p => [p.x, p.y]), ...m.obst.flatMap(o => o.base)];
-    m.g.forEach((g, k) => { const R = Math.max(g.bc * .8, raios ? isola(r, r.guindastes[k]) || 0 : 0); ps.push(...g.base, [g.x - R, g.y - R], [g.x + R, g.y + R]); });
+    m.g.forEach((g, k) => { const R = Math.max(g.bc * .8 + Math.abs(g.du || 0), raios ? isola(r, r.guindastes[k]) || 0 : 0); ps.push(...g.base, [g.x - R, g.y - R], [g.x + R, g.y + R]); });
     let x0 = Math.min(...ps.map(p => p[0])) - folga, x1 = Math.max(...ps.map(p => p[0])) + folga, y0 = Math.min(...ps.map(p => p[1])) - folga, y1 = Math.max(...ps.map(p => p[1])) + folga;
     const e = Math.min(W / (x1 - x0), H / (y1 - y0));
     return { e, ox: X + W / 2 - e * (x0 + x1) / 2, oy: Y + H / 2 - e * (y0 + y1) / 2 };
@@ -221,8 +221,10 @@
       const o = m.g[k], h = o.bc / 2, l = o.bl / 2, H1 = m.gancho(m.ini, k), raio = Math.hypot(H1[0] - o.x, H1[1] - o.y), torre = { x: o.x, y: o.y, a: o.lanca }, mal = g.pior > r.limite || g.tab && g.rmax && !g.cmax;
       if (g.rmax) s += C(px(o.x), py(o.y), g.rmax * e, { d: '4 3', c: '#666' }) + (mv ? '' : C(px(o.x), py(o.y), isola(r, g) * e, { d: '7 4', c: '#b3261e', w: 1 }));
       const cb = (u0, u1, v0, v1, c) => poli(ret(o, u0, u1, v0, v1), { f: c, w: .8 });
-      for (const u of [-h, h]) { s += cb(u - .15, u + .15, -l, l, '#111'); for (const v of [-l, l]) s += cb(u - .7, u + .7, v - .4, v + .4, '#c9ab80'); }
-      s += cb(-h * 1.45, h * 1.05, -1.3, 1.3, AM) + cb(-h * 1.45, -h * .95, -1.3, 1.3, '#fff') + cb(-h * 1.4, -h * 1.25, -1.1, 1.1, VI);
+      for (const u of [o.du - h, o.du + h]) { s += cb(u - .15, u + .15, -l, l, '#111'); for (const v of [-l, l]) s += cb(u - .7, u + .7, v - .4, v + .4, '#c9ab80'); }
+      const real = g.munck ? null : raiz.Modelos.achar(o.modelo);
+      if (real) { const w = real.larg / 2, a = real.frente, b = real.tras; for (const x of real.eixos) for (const v of [-1, 1]) s += cb(x - real.pneu / 2, x + real.pneu / 2, v * (w - .4), v * (w + .03), '#333'); s += cb(a, b, -w + .12, w - .12, AM); if (real.tipo !== 'rt') s += cb(a, a + 2, -w, w, '#fff') + cb(a + .1, a + .45, -w + .2, w - .2, VI); }
+      else s += cb(-h * 1.45, h * 1.05, -1.3, 1.3, AM) + cb(-h * 1.45, -h * .95, -1.3, 1.3, '#fff') + cb(-h * 1.4, -h * 1.25, -1.1, 1.1, VI);
       if (g.munck) s += cb(.6, h * 1.05 + 1.5, -1.25, 1.25, '#a2acb0');
       s += (g.munck ? '' : poli(ret(torre, -2.6, -1.4, -1.2, 1.2), { f: '#333' })) + C(px(o.x), py(o.y), 1.2 * e, { f: '#333' });
       if (m.fim) s += ln([o.x, o.y], m.gancho(m.fim, k), { d: '6 4', w: 1.2, c: '#555' });

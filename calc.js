@@ -1,5 +1,6 @@
 // Motor de cálculo do plano de rigging. Sem interface: recebe textos do formulário, devolve números e verificações.
 (function (raiz) {
+  const Modelos = raiz.Modelos || require('./modelos.js');
   // Hipóteses fixas, impressas na memória de cálculo.
   const PE_LANCA = 2.5;      // m, altura adotada do pé da lança
   const FOLGA_MOITAO = 2.0;  // m, moitão + distância mínima até a ponta da lança
@@ -132,7 +133,8 @@
       if (nom && Math.max(g.cmax || 0, g.cmin || 0) > nom * 1000 * 1.001) add(i, 'Capacidade nominal', 'falha', f(Math.max(g.cmax || 0, g.cmin || 0), 0) + ' kg', 'até ' + f(nom) + ' t', 'Capacidade acima da nominal. Confira a unidade.', p + 'cmax');
       g.bc = pos(N('bc')); g.bl = pos(N('bl'));
 
-      g.caudaEst = !munck && pos(N('cauda')) == null; g.cauda = munck ? 0 : pos(N('cauda')) ?? CAUDA;
+      const real = munck ? null : Modelos.achar(d[p + 'modelo']); g.desvio = real ? Math.abs(real.pf + real.pr) / 2 : 0;
+      g.caudaEst = !munck && pos(N('cauda')) == null && !(real && !/cauda/.test(real.est)); g.cauda = munck ? 0 : pos(N('cauda')) ?? real?.cauda ?? CAUDA;
       const incl = n('incl'), calcar = incl == null || !g.bc || !g.bl ? null : incl * Math.hypot(g.bc, g.bl);
       if (incl === 0) add(i, 'Nivelamento', 'ok', 'terreno plano', 'guindaste nivelado');
       else cmp(i, 'Nivelamento', calcar, n('calco'), 'cm', calcar == null ? '' : 'Calce o lado baixo e confira o nível antes de içar. O manual diz a inclinação máxima.', 0, incl == null ? 'incl' : 'calco', 'Não há calço suficiente. Aterre, nivele o piso ou mude o guindaste de lugar.');
@@ -222,7 +224,7 @@
         : Math.min(passa(rad(g.angulo)), g.rmin < g.rmax ? passa(Math.acos(g.rmin / g.lanca)) : Infinity);
       if (!munck) add(i, 'Folga entre peça e lança', g.folgaLanca == null ? 'pendente' : g.folgaLanca < 0 ? 'falha' : g.folgaLanca < .5 ? 'atencao' : 'ok',
         f(g.folgaLanca) + ' m', 'sobra de 0,5 m ou mais', mg ? 'Medida no mapa, no pior ponto do trajeto.' : 'Com a largura da peça voltada para a lança.');
-      g.folgaPatola = !(g.bc && g.bl && larg && comp && g.rmin) && mg ? null : mg ? (mg.apoiada < 0 ? mg.apoiada : mg.passando) : g.bc && g.bl && larg && g.rmin ? g.rmin - larg / 2 - Math.max(g.bc, g.bl) / 2 : null;
+      g.folgaPatola = !(g.bc && g.bl && larg && comp && g.rmin) && mg ? null : mg ? (mg.apoiada < 0 ? mg.apoiada : mg.passando) : g.bc && g.bl && larg && g.rmin ? g.rmin - larg / 2 - Math.max(g.bc / 2 + g.desvio, g.bl / 2) : null;
       add(i, 'Folga entre peça e patolas', g.folgaPatola == null ? 'pendente' : mg?.apoiada < 0 ? 'falha' : g.folgaPatola < 0 ? 'atencao' : 'ok', f(g.folgaPatola) + ' m', 'sem sobreposição',
         g.folgaPatola == null ? '' : mg?.apoiada < 0 ? 'A peça apoiada fica em cima da base do guindaste. Afaste um do outro.' : g.folgaPatola < 0 ? 'A peça passa por cima da base do guindaste.' : '');
       const fonte = String(d[p + 'fonte'] || '');

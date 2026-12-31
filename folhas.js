@@ -87,9 +87,11 @@
     pgs.push(s); return pgs.map((p, i) => ({ s: p, y: i === pgs.length - 1 ? y : FIM }));
   }
   // Primeira folha: o que é, se passa e quanto sobra.
-  function resumo(d, r, X, Y, W, FIM) {
+  const imagem = (u, X, Y, W, H) => `<image x="${X}" y="${Y}" width="${W}" height="${H}" preserveAspectRatio="xMidYMid meet" href="${u}"/>`;
+  const origem = (d, r) => r.guindastes.map(g => { const m = g.munck ? null : raiz.Modelos.achar(d[`g${g.i}_modelo`]); return (r.dois ? `Guindaste ${g.i}: ` : '') + (m ? `${r.dois ? 'm' : 'M'}edidas do manual, página ${m.pag} do PDF` + (m.est ? ` (proporção do desenho: ${m.est})` : '') : (r.dois ? 'm' : 'M') + 'áquina ilustrativa, sem medidas do fabricante'); }).join('. ') + '.';
+  function resumo(d, r, X, Y, W, FIM, foto) {
     const x = X + 494, w = W - 494, [msg, cor] = VEREDITO[r.veredito]; let y = Y;
-    let s = iso(r, X, Y + 6, 480, FIM - Y - 22) + T(X, FIM - 2, 'Representação simplificada, em proporção com os dados informados.', { c: '#666', t: 6.5 });
+    let s = (foto ? imagem(foto, X, Y + 6, 480, FIM - Y - 22) : iso(r, X, Y + 6, 480, FIM - Y - 22)) + T(X, FIM - 2, 'Representação simplificada, em proporção com os dados informados.', { c: '#666', t: 6.5 });
     const li = quebra(r.veredito === 'ok' ? 'Critérios calculados atendidos' : msg, w - 20, 12);
     s += R(x, y, w, 16 + li.length * 15, { f: r.veredito === 'ok' ? AM : cor, w: 0 }); li.forEach((l, i) => { s += T(x + 10, y + 19 + i * 15, l, { b: 1, t: 12, c: r.veredito === 'ok' ? '#111' : '#fff' }); }); y += 34 + li.length * 15;
     for (const g of r.guindastes) {
@@ -107,10 +109,13 @@
     return s;
   }
 
-  function gerar(d, r) {
+  // fotos: imagens do modelo 3D feitas pelo visor; sem elas, sai o desenho simples.
+  function gerar(d, r, fotos) {
     const paginas = [], X = 24, W = 794, Y = 66, FIM = 528;
     const nova = (tit, corpo) => paginas.push([tit, corpo]);
-    nova('Resumo', resumo(d, r, X, Y, W, FIM));
+    nova('Resumo', resumo(d, r, X, Y, W, FIM, fotos?.resumo));
+    if (fotos?.livre) nova('Vista 3D', imagem(fotos.livre, X, Y, W, FIM - Y - 12) + T(X, FIM - 2, 'Modelo 3D em escala. ' + origem(d, r), { c: '#666', t: 6.5 }));
+    if (fotos?.lateral) nova('Vistas 3D lateral e superior', T(X, Y + 8, 'Lateral', { b: 1 }) + imagem(fotos.lateral, X, Y + 12, W / 2 - 8, FIM - Y - 28) + T(X + W / 2 + 8, Y + 8, 'Superior', { b: 1 }) + imagem(fotos.cima, X + W / 2 + 8, Y + 12, W / 2 - 8, FIM - Y - 28) + T(X, FIM - 2, 'Tracejado cinza: raio máximo. Tracejado vermelho: área a isolar. As cotas estão nas vistas de corte e de topo.', { c: '#666', t: 6.5 }));
     for (const g of r.guindastes) {
       const p = 'g' + g.i + '_', v = k => d[p + k], w = 389, x2 = X + w + 16;
       const t1 = tabela(X, Y, w, '1. Configuração do equipamento', [
@@ -162,8 +167,9 @@
         'Vento: o limite do fabricante supõe até 1,2 m² de área por tonelada. Acima disso, multiplica-se por raiz(1,2 x peso / (área x 1,2)), com a peça tratada como caixa. Prevalece o manual, se for mais restritivo.',
         ...(/10$/.test(d.ventotipo || '') ? [`Vento previsto a 10 m do piso levado à ponta da lança: v x [(altura/10)^0,14 + 0,4]${d.ventotipo === 'rajada10' ? ' / 1,4, por ser rajada' : ', por ser média de 10 minutos'}. Conforme a apostila de vento da Liebherr.`] : []),
         ...(r.guindastes.some(g => g.munck) ? ['Munck: braço articulado tratado como reta entre a coluna e a ponta. Altura do gancho e folga entre braço e peça vêm do diagrama do fabricante, conferidas por quem preencheu.'] : []),
+        ...(r.guindastes.some(g => g.desvio) ? ['Centro das patolas, raio do contrapeso e desenhos: medidas do modelo, lidas no manual do fabricante. Conferir com a máquina que vai ao serviço.'] : []),
         ...(r.guindastes.some(g => g.patolaCorr) ? ['Carga por patola corrigida para o raio atual: soma-se o momento a mais da carga e da lança (peso suposto de 10% da capacidade nominal), na pior direção. Confirmar com o fabricante.'] : []),
-        ...(r.mapa.ativo && (r.mapa.fim || r.mapa.obst.length) ? ['Mapa: distâncias medidas ao longo do trajeto desenhado, com lança reta e sem balanço da carga. Só valem para os obstáculos marcados.' + (r.guindastes.some(g => g.caudaEst) ? ' Giro do contrapeso suposto: 4,5 m.' : '')] : []),
+        ...(r.mapa.ativo && (r.mapa.fim || r.mapa.obst.length) ? ['Mapa: distâncias medidas ao longo do trajeto desenhado, com lança reta e sem balanço da carga. Só valem para os obstáculos marcados.' + (r.guindastes.some(g => g.caudaEst) ? ' Giro do contrapeso suposto: ' + r.guindastes.filter(g => g.caudaEst).map(g => f(g.cauda) + ' m').join(' e ') + '.' : '')] : []),
         'Tabela de carga: entre dois raios, usa-se a capacidade do raio maior. Içamento crítico: dois guindastes, utilização acima de 75% ou rede elétrica próxima.',
         'Não são verificados: olhais e pontos de pega, estabilidade e resistência da peça, efeitos dinâmicos além da margem adotada.']
         .reduce((yy, t, i) => { for (const l of quebra((i + 1) + '. ' + t, W, 8)) { s += T(X, yy, l, { t: 8 }); yy += 11.5; } return yy + 3.5; }, y + 16);
@@ -214,5 +220,5 @@
       return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 842 595" width="842" height="595" role="img" aria-label="Folha ${i + 1}: ${esc(tit)}">${s}</svg>`;
     });
   }
-  raiz.Folhas = { gerar, corte, topo, iso, alcance, VEREDITO, NOME, esc };
+  raiz.Folhas = { gerar, origem, corte, topo, iso, alcance, VEREDITO, NOME, esc };
 })(window);

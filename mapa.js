@@ -1,6 +1,6 @@
 // Mapa do içamento: posições em metros (x para a direita, y para baixo) e o que sai delas: raios, folgas e setor da lança.
 (function (raiz) {
-  const Calc = raiz.Calc || require('./calc.js'), Nr18 = raiz.Nr18 || require('./nr18.js'), num = t => Calc.num(t, false), f = Calc.f, rad = g => g * Math.PI / 180;
+  const Calc = raiz.Calc || require('./calc.js'), Nr18 = raiz.Nr18 || require('./nr18.js'), Modelos = raiz.Modelos || require('./modelos.js'), num = t => Calc.num(t, false), f = Calc.f, rad = g => g * Math.PI / 180;
   const CHAVES = ['via', 'p_x', 'p_y', 'p_giro', 'f_x', 'f_y', 'f_giro', ...[1, 2].flatMap(i => ['x', 'y', 'giro'].map(k => `g${i}_${k}`))];
   // Foto do local (drone, satélite ou planta) atrás do mapa: imagem, largura real em metros, altura/largura e centro.
   const FOTO = ['foto', 'foto_w', 'foto_p', 'foto_x', 'foto_y'];
@@ -35,7 +35,11 @@
       const g = { i: k + 1, x: p(q + 'x') ?? hx + lado * R * Math.cos(ini.a), y: p(q + 'y') ?? hY + lado * R * Math.sin(ini.a), bc: n(q + 'bc', 6), bl: n(q + 'bl', 6) };
       g.lanca = Math.atan2(hY - g.y, hx - g.x);          // direção da lança ao pegar a peça
       g.auto = p(q + 'giro') == null; g.a = g.auto ? g.lanca : rad(p(q + 'giro')); // direção da traseira do caminhão
-      g.base = ret(g, -g.bc / 2, g.bc / 2, -g.bl / 2, g.bl / 2);
+      // Na máquina real as patolas da frente ficam mais longe do giro que as de trás.
+      g.du = d[q + 'equip'] === 'munck' ? 0 : Modelos.desvio(d[q + 'modelo']); g.modelo = d[q + 'modelo'];
+      g.base = ret(g, g.du - g.bc / 2, g.du + g.bc / 2, -g.bl / 2, g.bl / 2);
+      const real = d[q + 'equip'] === 'munck' ? null : Modelos.achar(g.modelo);
+      g.corpo = real ? ret(g, real.frente, real.tras, -real.larg / 2, real.larg / 2) : null; // caminhão inteiro, com a cabine
       return g;
     });
     // Trajeto: da posição inicial à final, passando pelos pontos que a pessoa marcou.
@@ -89,11 +93,11 @@
       entre: m.dois ? distancia(m.g[0].base, m.g[1].base) : null,
       g: m.g.map((g, k) => {
         const dist = m.poses.map(p => { const [x, y] = m.gancho(p, k); return Math.hypot(x - g.x, y - g.y); });
-        const lim = Math.atan2(g.bl, g.bc), setores = new Set(m.poses.map(p => {
+        const tras = Math.atan2(g.bl / 2, g.bc / 2 + g.du), fren = Math.atan2(g.bl / 2, g.bc / 2 - g.du), setores = new Set(m.poses.map(p => {
           const [x, y] = m.gancho(p, k), a = Math.abs(volta(Math.atan2(y - g.y, x - g.x) - g.a));
-          return a <= lim + 1e-6 ? 'traseira' : a >= Math.PI - lim ? 'frente' : 'lateral';
+          return a <= tras + 1e-6 ? 'traseira' : a >= Math.PI - fren ? 'frente' : 'lateral';
         }));
-        return { rmax: Math.max(...dist), rmin: Math.min(...dist), setores: [...setores], apoiada: Math.min(...pontas.map(p => distancia(g.base, m.peca(p)))),
+        return { rmax: Math.max(...dist), rmin: Math.min(...dist), setores: [...setores], apoiada: Math.min(...pontas.flatMap(p => [g.base, g.corpo].filter(Boolean).map(b => distancia(b, m.peca(p))))),
           passando: Math.min(...m.poses.map(p => distancia(g.base, m.peca(p)))), avanco: Math.max(...m.poses.map(p => avanco(m, p, k, g))) };
       })
     };
