@@ -106,5 +106,5 @@ As fontes da biblioteca, o que falta e os outros manuais estão em `MANUAIS.md`.
 - `folhas.js`: folhas do PDF
 - `app.js`: formulário
 - `testes/`: rode com `node --test testes/*.test.js`
-python3 testes/segunda-conta.py
+- `testes/segunda-conta.py`: refaz as contas em Python e compara. Rode com `python3 testes/segunda-conta.py`
 - `lib/`: jsPDF 2.5.2, svg2pdf.js 2.2.4 e three.js 0.160.1 (licença MIT)
