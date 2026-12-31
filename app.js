@@ -1,5 +1,5 @@
 {
-  const $ = i => document.getElementById(i), { calcular, f } = Calc, { gerar, corte, topo, iso, NOME, esc } = Folhas;
+  const $ = i => document.getElementById(i), { calcular, f } = Calc, { gerar, corte, topo, iso, alcance, NOME, esc } = Folhas;
   // [chave, rótulo, unidade ou tipo, ajuda, opcional]
   const op = (o, v) => ({ o, v });
   const SN = op([['', 'Escolha'], ['nao', 'Não'], ['sim', 'Sim']]);
@@ -21,12 +21,31 @@
       ['d1', 'Do centro de gravidade ao gancho 1', 'm', 'Medida na horizontal', 0, 2],
       ['d2', 'Do centro de gravidade ao gancho 2', 'm', 'Medida na horizontal', 0, 2]] },
     { t: 'Local', aqui: [
+      ['nr18', 'É obra de construção civil?', SN, 'Se for, o plano segue o conteúdo da NR-18'],
+      ['solotipo', 'Não tem laudo? Tipo de solo', op([['', 'Tenho laudo ou ensaio'], ...Calc.SOLOS.map(s => [s[0], `${s[1]}: ${s[2]} kg/cm²`])]), 'Só para estudo. Aterro e solo mole: peça ensaio', 1],
       ['solo', 'Resistência do solo', 'kg/cm²', 'Laudo ou ensaio do terreno'],
       ['incl', 'Inclinação do terreno', '%', 'Plano: 0. Desce 10 cm em 2 m: 5'],
       ['calco', 'Calço disponível por patola', 'cm', 'Só se o terreno for inclinado', 1],
-      ['ventoprev', 'Vento previsto', 'm/s', 'km/h dividido por 3,6'],
+      ['ventoprev', 'Vento previsto', 'num'],
+      ['ventoun', 'Unidade do vento', op([['', 'm/s'], ['km/h', 'km/h']]), '', 1],
+      ['ventotipo', 'Esse vento é', op([['', 'Rajada na ponta da lança'], ['media10', 'Vento médio da previsão do tempo'], ['rajada10', 'Rajada da previsão do tempo']]), 'A previsão vale a 10 m do piso; na ponta venta mais', 1],
       ['rede', 'Há rede elétrica próxima?', SN],
       ['limite', 'Limite de utilização adotado', '%', 'Usual: até 75 com dois guindastes, até 85 com um']] }];
+  // Só aparecem quando a obra é de construção civil.
+  const OBRA = { t: 'Obra: conteúdo da NR-18', aqui: [
+    ['duracao', 'Duração prevista do uso', 'txt', 'Ex.: 1 dia, 3 semanas'],
+    ['rotina', 'É movimentação de rotina?', SN],
+    ['pt', 'Permissão de trabalho', 'txt', 'Obrigatória quando não é rotina'],
+    ['outro', 'Há outro equipamento de guindar perto?', SN],
+    ['outromed', 'O que evita o choque entre eles', 'txt', 'Sinaleiro coordenando ou sistema anticolisão'],
+    ['plataf', 'Há plataforma de carga e descarga?', SN],
+    ['platafdoc', 'Lista de verificação da plataforma', 'txt', 'Número ou nome do documento anexo'],
+    ['isola', 'Como a área será isolada', 'area']] };
+  const EQUIP = ['equip', 'Tipo de equipamento', op([['', 'Guindaste telescópico'], ['munck', 'Caminhão munck (guindauto)']]), '', 1];
+  const DONO = new Set(['prop', 'propcnpj', 'propend', 'manut', 'ano', 'serie']);
+  // O munck não tem moitão com passadas nem contrapeso; o alcance e a altura saem do diagrama dele.
+  const SO_GUINDASTE = new Set(['contrapeso', 'cauda', 'capperna', 'ckgm', 'lanca', 'angulo', 'passadas', 'cabo']), SO_MUNCK = new Set(['hgancho', 'bracook']);
+  const NO_MUNCK = { moitao: ['Peso do gancho', 'Digite 0 se a tabela já desconta'], capmoitao: ['Capacidade do gancho'], rmax: ['Alcance máximo de trabalho'], rmin: ['Alcance mínimo de trabalho'], tabela: ['Cole a tabela do manual', 'Uma linha por alcance: alcance e capacidade. Use a tabela com as patolas como vão ficar.'], pesog: ['Peso do caminhão com o munck'], jib: ['Desconto por lança manual ou acessório'], bc: ['Base de apoio: comprimento', 'Da patola ao eixo traseiro, ou entre patolas'], fonte: ['Manual e página', 'Se vale por cima da cabine, escreva 360'] };
   const GUIN = [
     { t: 'Guindaste', tipo: 'guindaste', cad: [
       ['modelo', 'Marca e modelo', 'txt', '', 1],
@@ -45,13 +64,21 @@
       ['ckgm', 'Peso do cabo', 'kg/m'],
       ['pesog', 'Peso do guindaste sem contrapeso', 'kg', 'Só para estimar a patola', 1],
       ['cauda', 'Raio de giro do contrapeso', 'm', 'Em branco: 4,5', 1],
-      ['operador', 'Operador', 'txt', '', 1]], aqui: [
+      ['operador', 'Operador', 'txt', '', 1],
+      ['serie', 'Número de série', 'txt', '', 1],
+      ['ano', 'Ano de fabricação', 'txt', '', 1],
+      ['prop', 'Dono ou locador: razão social', 'txt', '', 1],
+      ['propcnpj', 'CNPJ do dono ou locador', 'txt', '', 1],
+      ['propend', 'Endereço do dono ou locador', 'txt', '', 1],
+      ['manut', 'Quem monta e faz manutenção', 'txt', 'Nome, CNPJ e endereço', 1]], aqui: [
       ['lanca', 'Comprimento da lança', 'm'],
       ['angulo', 'Ângulo da lança', 'graus', 'Em branco: estimado', 1],
       ['rmax', 'Raio máximo de trabalho', 'm'],
       ['cmax', 'Capacidade no raio máximo', 'kg', 'Em branco: lida da tabela'],
       ['rmin', 'Raio mínimo de trabalho', 'm', 'Em branco: igual ao máximo', 1],
       ['cmin', 'Capacidade no raio mínimo', 'kg', 'Em branco: lida da tabela', 1],
+      ['hgancho', 'Altura máxima do gancho nesse alcance', 'm', 'Do piso. Leia no diagrama do manual'],
+      ['bracook', 'No diagrama, o braço passa livre da peça?', SN],
       ['passadas', 'Passadas de cabo', 'nº'],
       ['cabo', 'Cabo da ponta ao moitão', 'm', 'Em branco: estimado', 1],
       ['patola', 'Carga máxima por patola', 'kg', 'Do fabricante. Em branco: estimada pelo peso', 1]] },
@@ -75,7 +102,8 @@
     { t: 'Cliente e local', tipo: 'cliente', cad: [
       ['cliente', 'Cliente', 'txt', '', 1],
       ['local', 'Local', 'txt', '', 1],
-      ['area', 'Área', 'txt', '', 1]], aqui: [] },
+      ['area', 'Área', 'txt', '', 1],
+      ['endereco', 'Endereço completo', 'txt', '', 1]], aqui: [] },
     { t: 'Responsáveis', tipo: 'equipe', cad: [
       ['elaborador', 'Elaborado por', 'txt', '', 1],
       ['cargoelab', 'Cargo', 'txt', '', 1],
@@ -93,10 +121,10 @@
       ['art', 'Número da ART', 'txt', '', 1],
       ['obs', 'Observações', 'area', '', 1]] }];
   const hoje = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); };
-  const branco = () => ({ exemplo: false, qtd: '1', forma: 'caixa', g1_tabun: 'kg', g2_tabun: 'kg', revisao: '0', data: hoje(), limite: '80', g1_usaman: 'sim', g2_usaman: 'sim' });
+  const branco = () => ({ exemplo: false, qtd: '1', forma: 'caixa', g1_tabun: 'kg', g2_tabun: 'kg', revisao: '0', data: hoje(), limite: '80', ventoun: 'km/h', ventotipo: 'media10', g1_usaman: 'sim', g2_usaman: 'sim' });
   const doExemplo = () => ({ ...Exemplo, data: hoje() });
   // Só aceita textos de chaves conhecidas, venham de arquivo ou do navegador.
-  const chaves = new Set(['logo', 'pid', 'obst', ...[1, 2].flatMap(i => [`g${i}_patref`, `g${i}_mem`]), ...Mapa.CHAVES, ...[...GERAL, ...DOC].flatMap(b => [...(b.antes || []), ...(b.cad || []), ...b.aqui].map(c => c[0]).concat(b.tipo ? 'sel_' + b.tipo : [])), ...[1, 2].flatMap(i => ['tabcfg', ...GUIN.flatMap(b => [...b.cad, ...b.aqui].map(c => c[0]).concat('sel_' + b.tipo))].map(k => 'g' + i + '_' + k))]);
+  const chaves = new Set(['logo', 'pid', 'obst', ...[1, 2].flatMap(i => [`g${i}_patref`, `g${i}_mem`, `g${i}_equip`, `g${i}_manual`]), ...Mapa.CHAVES, ...Mapa.FOTO, ...OBRA.aqui.map(c => c[0]), ...[...GERAL, ...DOC].flatMap(b => [...(b.antes || []), ...(b.cad || []), ...b.aqui].map(c => c[0]).concat(b.tipo ? 'sel_' + b.tipo : [])), ...[1, 2].flatMap(i => ['tabcfg', ...GUIN.flatMap(b => [...b.cad, ...b.aqui].map(c => c[0]).concat('sel_' + b.tipo))].map(k => 'g' + i + '_' + k))]);
   const aceita = o => { if (!o || typeof o !== 'object' || !('qtd' in o)) return null; const r = { exemplo: o.exemplo === true }; for (const k of chaves) if (typeof o[k] === 'string') r[k] = o[k]; if (r.qtd !== '2') r.qtd = '1'; return r; };
   const ler = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
   const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
@@ -111,15 +139,21 @@
   function campo([k, rot, tipo, aj, opc, so], pre = '') {
     const id = pre + k, v = D[id] ?? '';
     if (so === 2 && D.qtd !== '2') return '';
+    const munck = pre && D[pre + 'equip'] === 'munck';
+    if (pre && (munck ? SO_GUINDASTE : SO_MUNCK).has(k)) return '';
+    if (munck && NO_MUNCK[k]) [rot, aj = aj] = NO_MUNCK[k];
+    if (DONO.has(k) && D.nr18 === 'sim' && k !== 'serie') opc = 0;
+    if (k === 'endereco' && D.nr18 === 'sim' || ['aprovador', 'crea', 'art'].includes(k) && D.nr18 === 'sim') opc = 0;
+    if (k === 'pt' && D.rotina !== 'nao' || k === 'outromed' && D.outro !== 'sim' || k === 'platafdoc' && D.plataf !== 'sim') return '';
     if (k === 'manilha' && D[pre + 'usaman'] === 'nao') return '';
     // Com posição final no mapa, os dois raios saem do trajeto.
     const doMapa = /^r(max|min)$/.test(k) && Mapa.ativo(D) && D.f_x; if (doMapa) aj = 'Calculado no mapa';
     if (k === 'hdest' && (!D.destino || D.destino === 'piso')) return '';
-    const un = typeof tipo === 'string' && !['txt', 'data', 'area', 'tab'].includes(tipo) ? `, ${tipo}` : '';
+    const un = typeof tipo === 'string' && !['txt', 'data', 'area', 'tab', 'num'].includes(tipo) ? `, ${tipo}` : '';
     const cab = `${esc(rot)}${un}${aj ? `<small>${esc(aj)}</small>` : ''}`, a = `id="${id}" data-k="${id}"${opc ? '' : ' data-r'}${doMapa ? ' readonly' : ''}`;
     const el = tipo.o ? `<select ${a}>${tipo.o.map(([x, t]) => `<option value="${esc(x)}"${x === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`
       : tipo === 'area' || tipo === 'tab' ? `<textarea ${a} rows="${tipo === 'tab' ? 6 : 3}"${tipo === 'tab' ? ' spellcheck="false" wrap="off"' : ''}>${esc(v)}</textarea>`
-      : `<input ${a} value="${esc(v)}" type="${tipo === 'data' ? 'date' : 'text'}"${un ? ' inputmode="decimal"' : ''}>`;
+      : `<input ${a} value="${esc(v)}" type="${tipo === 'data' ? 'date' : 'text'}"${un || tipo === 'num' ? ' inputmode="decimal"' : ''}>`;
     return `<label class="${tipo === 'area' || tipo === 'tab' ? 'l' : ''}">${cab}${el}</label>`;
   }
   // Um "encaixe" é onde se escolhe um item do cadastro: sel_peca, g1_sel_guindaste...
@@ -129,7 +163,7 @@
   let nomeando = null, tela = null, aba = 0, okAberto = false; const achados = {};
   function barra(z) {
     const tipo = tipoDe(z), T = Cad.TIPOS[tipo], its = Cad.lista(tipo), it = Cad.item(D[z]), dif = it && mudou(z, it);
-    const tem = Object.entries(doPlano(z)).some(([k, v]) => v && !['usaman', 'tabun', 'forma'].includes(k));
+    const tem = Object.entries(doPlano(z)).some(([k, v]) => v && !['usaman', 'tabun', 'forma', 'equip'].includes(k));
     let h = `<label>${T.um} do cadastro<select id="${z}" data-sel="${z}"><option value="">${its.length ? 'Preencher à mão' : 'Nada cadastrado ainda'}</option>${its.map(o => `<option value="${esc(o.id)}"${it === o ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></label>`;
     if (tipo === 'linga') {
       const i = +z[1], q = tela?.guindastes[i - 1]?.carga;
@@ -147,13 +181,22 @@
   }
   function bloco(b, pre = '') {
     const cs = l => `<div class="c">${l.map(x => campo(x, pre)).join('')}</div>`, z = pre + 'sel_' + b.tipo;
-    let h = b.antes ? cs(b.antes) : b.tipo === 'guindaste' ? buscador(+pre[1]) : '';
+    let h = b.antes ? cs(b.antes) : b.tipo === 'guindaste' ? `<div class="c" style="margin-bottom:14px">${campo(EQUIP, pre)}</div>` + (D[pre + 'equip'] === 'munck' ? '' : buscador(+pre[1])) : b.tipo === 'peca' ? '' : '';
+    if (b.tipo === 'peca') h += pesar();
     if (b.tipo) {
       const it = Cad.item(D[z]);
-      h += `<div class="sl" data-z="${z}">${barra(z)}</div><details id="d_${z}"${it ? '' : ' open'}><summary>Ver ou alterar dados</summary>${cs(b.cad)}${b.tipo === 'empresa' ? `<div class="c"><label>Logotipo, opcional<input type="file" id="logo" accept="image/png,image/jpeg"></label>${D.logo ? '<button type="button" id="tiralogo">Remover logotipo</button>' : ''}</div>` : ''}</details>`;
+      h += `<div class="sl" data-z="${z}">${barra(z)}</div><details id="d_${z}"${it ? '' : ' open'}><summary>Ver ou alterar dados</summary>${cs(b.cad)}${b.tipo === 'empresa' ? `<div class="c"><label>Logotipo, opcional<input type="file" id="logo" accept="image/png,image/jpeg"></label>${D.logo ? '<button type="button" id="tiralogo">Remover logotipo</button>' : ''}</div>` : ''}${b.tipo === 'guindaste' ? `<div class="c" style="margin-top:14px"><label>Foto da página da tabela, opcional<small>Sai como anexo no PDF</small><input type="file" data-manual="${pre}manual" accept="image/*"></label>${D[pre + 'manual'] ? `<button type="button" data-tiramanual="${pre}manual">Remover foto da tabela</button>` : ''}</div>` : ''}</details>`;
     }
     return h + (b.aqui.length ? (b.tipo ? '<h4>Neste içamento</h4>' : '') + cs(b.aqui) : '');
   }
+  // Calculadora de peso: forma e material. O resultado entra como estimado, com margem.
+  const PS = { forma: 'bloco', mat: 'aco', q: '1', m: ['', '', ''] };
+  const pesoCalc = () => Sugestao.peso(PS.forma, PS.m.map(v => Calc.num(v, false)), PS.mat, Calc.num(PS.q, false) || 0);
+  function pesar() {
+    const F = Sugestao.FORMAS;
+    return `<details id="d_peso" class="ac"><summary>Não sabe o peso? Calcule pela forma</summary><div class="c"><label>Forma<select data-ps="forma">${Object.entries(F).map(([k, v]) => `<option value="${k}"${k === PS.forma ? ' selected' : ''}>${v[0]}</option>`).join('')}</select></label>${PS.forma === 'perfil' ? '' : `<label>Material<select data-ps="mat">${Sugestao.MATERIAIS.map(([k, n]) => `<option value="${k}"${k === PS.mat ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`}${F[PS.forma][1].map((t, i) => `<label>${t}<input data-ps="${i}" inputmode="decimal" value="${esc(PS.m[i])}"></label>`).join('')}<label>Quantidade<input data-ps="q" inputmode="numeric" value="${esc(PS.q)}"></label></div><p id="ps_r"></p><button type="button" id="ps_usa">Usar este peso</button></details>`;
+  }
+  function mostrarPeso() { const p = pesoCalc(), e = $('ps_r'); if (!e) return; e.textContent = p ? `Peso calculado: ${f(p, p < 100 ? 1 : 0)} kg. Some à parte soldas, acessórios e o que houver dentro.` : 'Preencha as medidas para ver o peso.'; $('ps_usa').disabled = !p; }
   // Quem não sabe que guindaste usar informa o raio e recebe os que atendem.
   function buscador(i) {
     const a = achados[i], p = `g${i}_`;
@@ -186,11 +229,11 @@
     const nomes = ['Peça', 'Local', ...(D.qtd === '2' ? ['Guindaste 1', 'Guindaste 2'] : ['Guindaste']), 'Identificação do plano'];
     let ns = 0; const sec = (t, dentro) => `<fieldset id="s${ns}"><legend>${++ns}. ${esc(t)}</legend><div>${dentro}<div class="a px">${ns > 1 ? `<button type="button" data-aba="${ns - 2}">Voltar</button>` : ''}${nomes[ns] ? `<button type="button" class="p" data-aba="${ns}">Continuar: ${nomes[ns]}</button>` : '<button type="button" class="p" data-folhas>Ver folhas e PDF</button>'}</div></div></fieldset>`;
     const abertos = new Map([...document.querySelectorAll('#form details')].map(e => [e.id, e.open]));
-    $('form').innerHTML = GERAL.map(b => sec(b.t, bloco(b))).join('') +
+    $('form').innerHTML = GERAL.map(b => sec(b.t, bloco(b) + (b.t === 'Local' && D.nr18 === 'sim' ? `<h3>${OBRA.t}</h3>` + bloco(OBRA) : ''))).join('') +
       (D.qtd === '2' ? [1, 2] : [1]).map(i => sec('Guindaste' + (D.qtd === '2' ? ' ' + i : ''), GUIN.map((b, k) => (k ? `<h3>${esc(b.t)}</h3>` : '') + bloco(b, 'g' + i + '_')).join(''))).join('') +
       sec('Identificação do plano', DOC.map(b => `<h3>${esc(b.t)}</h3>` + bloco(b)).join(''));
     if (manter) document.querySelectorAll('#form details').forEach(e => { if (abertos.has(e.id)) e.open = abertos.get(e.id); });
-    manter = true; mostrar(aba); atualizar();
+    manter = true; mostrar(aba); mostrarPeso(); atualizar();
   }
   let manter = false;
   function escolher(z, id) {
@@ -234,7 +277,7 @@
     trocar(modelo ? 'Um plano novo, copiado deste, vai substituir o que está na tela.' : 'O plano salvo vai substituir o que está na tela.', () => {
       const d = { ...it.dados, exemplo: false }, e = Cad.item(d.sel_empresa); if (e?.dados.logo) d.logo = e.dados.logo;
       // Solo, vento e rede dependem do dia e do lugar: sempre conferidos de novo.
-      if (modelo) { for (const k of ['numero', 'art', 'solo', 'ventoprev', 'rede', 'incl', 'calco', 'obst', 'obs']) delete d[k]; d.revisao = '0'; d.data = hoje(); }
+      if (modelo) { for (const k of ['numero', 'art', 'solo', 'ventoprev', 'rede', 'incl', 'calco', 'obst', 'obs', 'solotipo', 'pt', 'duracao', 'outro', 'outromed', 'plataf', 'platafdoc', 'isola', 'g1_bracook', 'g2_bracook', ...Mapa.FOTO]) delete d[k]; d.revisao = '0'; d.data = hoje(); }
       if (modelo) delete d.pid; else d.pid = it.id;
       $('cad').hidden = true; carregar(d); scrollTo(0, 0);
       aviso(modelo ? 'Plano copiado. Informe de novo número, solo, inclinação, vento, rede elétrica e obstáculos.' : 'Plano aberto.');
@@ -254,7 +297,7 @@
     const gs = [], dele = para === 'cliente';
     document.querySelectorAll('#form .falta').forEach(e => {
       const fs = e.closest('fieldset'), i = +fs.id.slice(1), h = [...fs.querySelectorAll('h3')].filter(h => h.compareDocumentPosition(e) & 4).pop();
-      if ((i < 2) !== dele || i > 1 + (D.qtd === '2' ? 2 : 1) || /^(limite|margem|ventoprev|d[12])$|_(rmax|cmax|lanca|passadas|fonte|tabun)$/.test(e.id)) return;
+      if ((i < 2) !== dele || i > 1 + (D.qtd === '2' ? 2 : 1) || /^(limite|margem|ventoprev|d[12])$|_(rmax|cmax|lanca|passadas|fonte|tabun|bracook)$|^(isola|pt|duracao)$/.test(e.id)) return;
       const t = fs.querySelector('legend').textContent.replace(/^\d+\. /, '') + (h ? `: ${h.textContent.toLowerCase()}` : ''), lb = e.closest('label'), aj = lb.querySelector('small')?.textContent;
       let g = gs.find(g => g.t === t); if (!g) gs.push(g = { t, itens: [] });
       g.itens.push(dele && Campo.CLIENTE[e.id] || lb.firstChild.textContent.trim() + (aj && !/^Digite|^Em branco/.test(aj) ? ` (${aj.charAt(0).toLowerCase() + aj.slice(1)})` : ''));
@@ -302,7 +345,7 @@
     if (e.target.dataset.ir?.startsWith('o_')) document.querySelector('[data-v=mapa]').click();
     const k = e.target.dataset.ir, c = k && $(k); if (c) { const d = c.closest('details'); if (d) d.open = true; const s = c.closest('#form fieldset'); if (s) mostrar(+s.id.slice(1)); c.scrollIntoView({ block: 'center' }); c.focus({ preventScroll: true }); }
   };
-  const CONTAS = ['rmax', 'rmin', 'angulo', 'cabo', 'cmax', 'cmin', 'lanca', 'patola'];
+  const CONTAS = ['hgancho', 'bracook', 'rmax', 'rmin', 'angulo', 'cabo', 'cmax', 'cmin', 'lanca', 'patola'];
   // leve = durante o arraste: refaz contas, mapa e verificações, e deixa formulário e folhas para o fim.
   function atualizar(leve) {
     const r = Mapa.analisar(D), LC = innerWidth < 700 ? 480 : 1000; geo = r.geo; tela = r;
@@ -310,7 +353,7 @@
     for (const g of r.guindastes) for (const k of CONTAS) { const e = $(`g${g.i}_${k}`), v = D[e?.id] || ''; if (e && e !== document.activeElement && e.value !== v) e.value = v; }
     $('intro').textContent = D.exemplo ? 'Exemplo fictício: arraste os guindastes para testar. Clique em Novo plano para fazer o seu.' : 'Arraste os guindastes e a peça no mapa. Raio, capacidade e folgas mudam na hora.';
     if (vista === 'mapa') desenharMapa(r, LC, leve);
-    else $('cena').innerHTML = `<svg viewBox="0 0 ${LC} 420" role="img" aria-label="Desenho do içamento">${{ iso, corte }[vista](r, 0, 8, LC, 408)}</svg>`;
+    else $('cena').innerHTML = `<svg viewBox="0 0 ${LC} 420" role="img" aria-label="Desenho do içamento">${{ iso, corte, alcance }[vista](r, 0, 8, LC, 408, vista === 'alcance' ? D : undefined)}</svg>`;
     $('mover').hidden = vista !== 'mapa'; if (vista === 'mapa') painelMapa(r, leve);
     $('ver').className = 'b ' + r.veredito;
     $('vt').textContent = { falha: 'Não executar: há critério não atendido', pendente: 'Incompleto: faltam dados', atencao: 'Há pontos de atenção a resolver', ok: 'Critérios calculados atendidos' }[r.veredito];
@@ -329,11 +372,11 @@
     barras(); pedir();
     folhas = gerar(D, r);
     $('folhas').innerHTML = folhas.join('');
-    gravar('rig-plano', D);
+    if (!gravar('rig-plano', D) && !cheio) { cheio = true; aviso('O navegador está sem espaço para guardar este plano. Baixe o arquivo do plano para não perder.'); }
   }
 
   // ---- Mapa: arrastar guindastes e peça ----
-  let win = null, arr = null, feitos = [];
+  let cheio = false, win = null, arr = null, feitos = [];
   const passo = () => { feitos.push(JSON.stringify(D)); if (feitos.length > 50) feitos.shift(); };
   const ALVOS = { p: 'Peça', f: 'Posição final da peça', g1: 'Guindaste 1', g2: 'Guindaste 2' };
   function desenharMapa(r, LC, leve) {
@@ -344,10 +387,28 @@
     const m = r.mapa, pj = l => l.map(p => [win.ox + p[0] * win.e, win.oy + p[1] * win.e].join()).join(' '), foco = document.activeElement?.id;
     const nome = k => k[0] === 'o' ? m.obst[k.slice(1)].rot : k[0] === 'v' ? `Ponto ${+k.slice(1) + 1} do trajeto` : ALVOS[k];
     const alvo = (k, l) => `<polygon id="alvo-${k}" data-m="${k}" points="${pj(l)}" tabindex="0" role="button" aria-label="${esc(nome(k))}: arraste ou use as setas" fill="transparent" stroke="transparent" stroke-width="16"/>`;
-    $('cena').innerHTML = `<svg id="mapa" viewBox="0 0 ${LC} 420" role="group" aria-label="Mapa visto de cima, em escala"><g id="mapa-d">${des}</g>${m.obst.map(o => alvo('o' + o.i, o.base)).join('') + (m.fim ? alvo('f', m.peca(m.fim)) : '') + alvo('p', m.peca(m.ini)) + m.g.map(g => alvo('g' + g.i, g.base)).join('') + m.via.map(([x, y], i) => { const q = 12 / win.e; return alvo('v' + i, [[x - q, y - q], [x + q, y - q], [x + q, y + q], [x - q, y + q]]); }).join('')}</svg>`;
+    $('cena').innerHTML = `<svg id="mapa" viewBox="0 0 ${LC} 420" role="group" aria-label="Mapa visto de cima, em escala"><g id="mapa-f" opacity=".85">${r.mapa.foto ? Desenhos.imagem(r.mapa.foto, win) : ''}</g><g id="mapa-d">${des}</g>${m.obst.map(o => alvo('o' + o.i, o.base)).join('') + (m.fim ? alvo('f', m.peca(m.fim)) : '') + alvo('p', m.peca(m.ini)) + m.g.map(g => alvo('g' + g.i, g.base)).join('') + m.via.map(([x, y], i) => { const q = 12 / win.e; return alvo('v' + i, [[x - q, y - q], [x + q, y - q], [x + q, y + q], [x - q, y + q]]); }).join('')}<g id="mapa-m" pointer-events="none"></g></svg>`;
+    desenharMedida();
     if (foco?.startsWith('alvo-')) $(foco)?.focus({ preventScroll: true });
   }
   const aqui = e => { const s = $('mapa'), p = new DOMPoint(e.clientX, e.clientY).matrixTransform(s.getScreenCTM().inverse()); return [(p.x - win.ox) / win.e, (p.y - win.oy) / win.e]; };
+  // Medir: dois toques no mapa. Com foto, a distância real entre eles acerta a escala da imagem.
+  let medida = null, movefoto = false;
+  function desenharMedida() {
+    const g = $('mapa-m'); if (!g) return; const { T, L, C, R } = Desenhos, p = (medida || []).map(([x, y]) => [win.ox + x * win.e, win.oy + y * win.e]), t = win.LC < 700 ? 15 : 12;
+    let s = p.length > 1 ? L(...p[0], ...p[1], { c: '#fff', w: 5 }) + L(...p[0], ...p[1], { c: '#1f6feb', w: 2.5 }) : '';
+    for (const q of p) s += C(...q, 5, { f: '#1f6feb', c: '#fff', w: 1.5 });
+    if (p.length > 1) { const x = (p[0][0] + p[1][0]) / 2, y = (p[0][1] + p[1][1]) / 2 - 12, tx = f(distMedida(), 1) + ' m', l = tx.length * t * .6 + 12; s += R(x - l / 2, y - t, l, t * 1.5, { f: '#fff', c: '#1f6feb', w: 1 }) + T(x, y + t * .1, tx, { a: 'middle', b: 1, t }); }
+    g.innerHTML = s;
+  }
+  const distMedida = () => Math.hypot(medida[1][0] - medida[0][0], medida[1][1] - medida[0][1]);
+  // Reduz a foto e grava como JPEG: cabe no navegador, no arquivo e no PDF.
+  async function jpeg(arq, max, q) {
+    const im = await createImageBitmap(arq), z = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(im.width * z)); c.height = Math.max(1, Math.round(im.height * z));
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+    return { url: c.toDataURL('image/jpeg', q), p: c.height / c.width };
+  }
   // Leva um item para (x, y). Perto de um raio inteiro ou meio, encaixa nele: a tabela anda nesses passos.
   function levar(k, x, y, ima) {
     x = Math.round(x * 10) / 10; y = Math.round(y * 10) / 10;
@@ -357,6 +418,12 @@
     if (q > 0 && Math.abs(R - q) < .18) Mapa.aoRaio(D, g.i, q);
   }
   $('cena').addEventListener('pointerdown', e => {
+    if (vista === 'mapa' && medida && !e.button && $('mapa')?.contains(e.target)) {
+      e.preventDefault(); if (medida.length > 1) medida = []; medida.push(aqui(e)); desenharMedida(); painelMapa(tela); return;
+    }
+    if (movefoto && tela?.mapa.foto && !e.button && !e.target.dataset?.m && $('mapa')?.contains(e.target)) {
+      const [x, y] = aqui(e); passo(); arr = { foto: 1, id: e.pointerId, dx: tela.mapa.foto.x - x, dy: tela.mapa.foto.y - y, andou: true }; $('cena').setPointerCapture(e.pointerId); e.preventDefault(); return;
+    }
     const k = e.target.dataset?.m; if (!k || e.button) return;
     const o = Mapa.onde(D, k), [x, y] = aqui(e);
     arr = { k, id: e.pointerId, dx: o.x - x, dy: o.y - y, x0: e.clientX, y0: e.clientY, andou: false };
@@ -364,6 +431,7 @@
   });
   $('cena').addEventListener('pointermove', e => {
     if (!arr || e.pointerId !== arr.id) return;
+    if (arr.foto) { const [x, y] = aqui(e); D.foto_x = Mapa.txt(x + arr.dx); D.foto_y = Mapa.txt(y + arr.dy); const im = $('mapa-f').firstElementChild, ft = Mapa.layout(D).foto; if (im && ft) { im.setAttribute('x', win.ox + (ft.x - ft.w / 2) * win.e); im.setAttribute('y', win.oy + (ft.y - ft.h / 2) * win.e); } return; }
     if (!arr.andou) { if (Math.hypot(e.clientX - arr.x0, e.clientY - arr.y0) < 4) return; passo(); Mapa.fixar(D); arr.andou = true; }
     const [x, y] = aqui(e), lim = (v, o, t) => Math.min((t - 6 - o) / win.e, Math.max((6 - o) / win.e, v));
     levar(arr.k, lim(x + arr.dx, win.ox, win.LC), lim(y + arr.dy, win.oy, 420), true);
@@ -371,8 +439,10 @@
   });
   const largar = e => { if (!arr || e.pointerId !== arr.id) return; const a = arr; arr = null; if (a.andou) { cancelAnimationFrame(a.f); clearTimeout(timer); atualizar(); } };
   $('cena').addEventListener('pointerup', largar); $('cena').addEventListener('pointercancel', largar);
+  // Arrastar ou medir no mapa não pode selecionar o texto da página.
+  $('cena').addEventListener('mousedown', e => { if ((medida || movefoto) && $('mapa')?.contains(e.target)) { e.preventDefault(); document.activeElement?.blur?.(); } });
   // Sem isto o celular rola a página em vez de arrastar.
-  $('cena').addEventListener('touchstart', e => { if (e.target.dataset?.m) e.preventDefault(); }, { passive: false });
+  $('cena').addEventListener('touchstart', e => { if (e.target.dataset?.m || medida || movefoto) e.preventDefault(); }, { passive: false });
   $('cena').addEventListener('keydown', e => {
     const k = e.target.dataset?.m, v = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!k || !v) return;
     e.preventDefault(); if (!e.repeat) passo(); Mapa.fixar(D);
@@ -399,23 +469,25 @@
     return `<li><div class="c">${cp('nome', 'Nome', '')}${o.t === 'rede' ? cp('c', 'Comprimento') + cp('h', 'Altura do cabo mais baixo') + `<label>Tensão da rede<select id="o_${o.i}_kv" data-ob="${o.i}:kv">${KV.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select></label>` + cp('req', 'Distância mínima') : cp('w', 'Largura') + cp('c', 'Comprimento') + cp('h', o.t === 'vala' ? 'Profundidade' : 'Altura')}<label>Girar<input type="range" id="o_${o.i}_a" data-ob="${o.i}:a" min="0" max="355" step="5"></label><button type="button" data-tira="${o.i}">Tirar</button></div></li>`;
   }
   function painelMapa(r, leve) {
-    const m = r.mapa, chave = [D.qtd, !!m.fim, m.via.length > 0, m.obst.map(o => o.t), ...r.guindastes.map(g => Calc.lancas(D[`g${g.i}_tabela`]).join())].join('|'), giro = a => String(Math.round((a * 180 / Math.PI % 360 + 360) % 360));
+    const m = r.mapa, chave = [D.qtd, !!m.foto, movefoto, medida ? medida.length : '-', ...r.guindastes.map(g => g.munck), !!m.fim, m.via.length > 0, m.obst.map(o => o.t), ...r.guindastes.map(g => Calc.lancas(D[`g${g.i}_tabela`]).join())].join('|'), giro = a => String(Math.round((a * 180 / Math.PI % 360 + 360) % 360));
     const gira = (id, rot) => `<label>${rot}<input type="range" id="${id}" data-giro="${id.slice(2)}" min="0" max="360" step="5"></label>`;
     if ($('mover')._k !== chave) {
       $('mover')._k = chave;
       $('mover').innerHTML = '<p class="leg">Círculo branco: onde o gancho pode ficar dentro do limite. Tracejado: raio atual.</p>' + r.guindastes.map(g => `<fieldset class="mg"><legend>${r.dois ? 'Guindaste ' + g.i : 'Guindaste'}</legend><p id="m_res${g.i}"></p><div class="c">
         <label>${m.fim ? 'Raio máximo' : 'Raio'}, m<input id="m_raio${g.i}" data-raio="${g.i}" inputmode="decimal"${m.fim ? ' readonly' : ''}></label>
-        <label>Lança, m${Calc.lancas(D[`g${g.i}_tabela`]).length ? `<select id="m_lanca${g.i}" data-lanca="${g.i}"></select>` : `<input id="m_lanca${g.i}" data-lanca="${g.i}" inputmode="decimal">`}</label>
+        ${g.munck ? `<label>Altura do gancho, m<input id="m_hg${g.i}" data-hg="${g.i}" inputmode="decimal"></label>` : `<label>Lança, m${Calc.lancas(D[`g${g.i}_tabela`]).length ? `<select id="m_lanca${g.i}" data-lanca="${g.i}"></select>` : `<input id="m_lanca${g.i}" data-lanca="${g.i}" inputmode="decimal">`}</label>`}
         ${gira('m_g' + g.i, 'Girar a base')}</div></fieldset>`).join('') +
         `<fieldset class="mg"><legend>Peça</legend><p>${m.fim ? 'A linha pontilhada é o trajeto. Adicione pontos e arraste para desviar.' : 'Marque a posição final se a peça for para outro lugar.'}</p><div class="c">${gira('m_p', m.fim ? 'Girar no início' : 'Girar a peça')}${m.fim ? gira('m_f', 'Girar no final') + '<label>Percorrer o trajeto<input type="range" id="m_sim" min="0" step="1"></label>' : ''}</div>${m.fim ? '<p id="m_simt" class="st"></p><button type="button" data-toca style="margin-bottom:12px">Reproduzir o trajeto</button>' : ''}<div class="a"><button type="button" data-fim>${m.fim ? 'Tirar posição final' : 'Marcar posição final'}</button>${m.fim ? `<button type="button" data-mais>Adicionar ponto</button>${m.via.length ? '<button type="button" data-menos>Tirar ponto</button>' : ''}` : ''}<button type="button" data-volta>Desfazer</button><button type="button" data-alinha>Alinhar de novo</button></div></fieldset>
+        <fieldset class="mg ob"><legend>Foto do local e medidas</legend><p>${medida ? medida.length > 1 ? 'Toque de novo no mapa para medir outra distância.' : medida.length ? 'Agora toque no segundo ponto.' : 'Toque em dois pontos do mapa.' : m.foto ? movefoto ? 'Arraste o fundo do mapa para encaixar a foto.' : 'Para acertar a escala, meça algo de tamanho conhecido, como a base de um prédio ou uma vaga.' : 'Ponha uma foto de drone, imagem de satélite ou planta atrás do mapa, sempre vista de cima.'}</p><div class="a"><label class="bt" for="m_foto">${m.foto ? 'Trocar foto' : 'Pôr foto do local'}</label><input type="file" id="m_foto" class="so" accept="image/*"><button type="button" data-medir aria-pressed="${!!medida}">${medida ? 'Parar de medir' : 'Medir no mapa'}</button>${m.foto ? `<button type="button" data-movefoto aria-pressed="${movefoto}">${movefoto ? 'Foto no lugar' : 'Mover foto'}</button><button type="button" data-tirafoto>Tirar foto</button>` : ''}</div>${medida?.length > 1 && m.foto ? '<div class="a esc"><label>Distância real entre os pontos, m<input id="m_real" inputmode="decimal"></label><button type="button" data-escala>Acertar escala da foto</button></div>' : ''}</fieldset>
         <details class="mg ob"${m.obst.length ? ' open' : ''}><summary>O que há em volta: prédios, rede elétrica, valas</summary><p>Marque o que pode atrapalhar. A ferramenta mede a distância até a lança, o contrapeso, as patolas e a peça.</p><div class="a"><button type="button" data-poe="caixa">Prédio ou obstáculo</button><button type="button" data-poe="rede">Rede elétrica</button><button type="button" data-poe="vala">Vala ou talude</button></div>${m.obst.length ? `<ul>${m.obst.map(cartao).join('')}</ul>` : ''}${m.obst.some(o => o.t === 'rede') ? '<p>A distância sugerida pela tensão vem da norma americana <a href="https://www.ecfr.gov/current/title-29/subtitle-B/chapter-XVII/part-1926/subpart-CC/section-1926.1408" target="_blank" rel="noopener">OSHA 1926.1408</a>. Se a concessionária, a NR-10 ou a empresa exigir mais, digite o valor maior.</p>' : ''}</details>`;
     }
     const por = (id, v) => { const e = $(id); if (e && e !== document.activeElement && e.value !== v) e.value = v; };
     for (const g of r.guindastes) {
-      const falta = [!g.rmax && 'raio', !g.lanca && 'lança', !g.tab && !g.cmax && 'tabela de carga', !r.peso && 'peso da peça'].filter(Boolean);
+      const falta = [!g.rmax && 'raio', !g.lanca && (g.munck ? 'linga e subida' : 'lança'), !g.tab && !g.cmax && 'tabela de carga', !r.peso && 'peso da peça'].filter(Boolean);
       const tx = g.cmax && g.total ? `${f(g.pior)}% usado: ${f(g.total, 0)} de ${f(g.cmax, 0)} kg.` : g.tab?.erro ? g.tab.erro : falta.length ? `Falta informar: ${falta.join(', ')}.` : g.tab && !g.cmax ? 'Fora do alcance da tabela.' : `Capacidade: ${f(g.cmax, 0)} kg. Complete os dados abaixo.`;
-      const ate = !g.rPermitido || !r.limite ? '' : ` Com esta lança, o limite de ${f(r.limite)}% vai até ${f(g.rPermitido)} m.`;
+      const ate = !g.rPermitido || !r.limite ? '' : ` ${g.munck ? 'Com esta carga' : 'Com esta lança'}, o limite de ${f(r.limite)}% vai até ${f(g.rPermitido)} m.`;
       $('m_res' + g.i).textContent = tx + ate; $('m_res' + g.i).className = g.pior > r.limite || g.tab && g.rmax && !g.cmax ? 'mal' : '';
+      if (g.munck) { por('m_hg' + g.i, D[`g${g.i}_hgancho`] || ''); por('m_raio' + g.i, D[`g${g.i}_rmax`] || ''); por('m_g' + g.i, giro(m.g[g.i - 1].a)); continue; }
       const ls = lancasDe(r, g.i, leve), sel = $('m_lanca' + g.i);
       if (ls && sel !== document.activeElement) sel.innerHTML = (ls.some(l => l[2]) ? '' : '<option value="">Escolha</option>') + ls.map(([v, n, a]) => `<option value="${v}"${a ? ' selected' : ''}>${esc(n)}</option>`).join('');
       else if (sel.tagName === 'INPUT') por(sel.id, D[`g${g.i}_lanca`] || '');
@@ -462,6 +534,11 @@
       const R = Calc.num(v, false); if (!(R > 0 && R < 200)) { e.target.value = D[`g${s.raio}_rmax`] || ''; return aviso('Digite o raio em metros, como 8,5.'); }
       passo(); Mapa.fixar(D); Mapa.aoRaio(D, +s.raio, R); atualizar(); e.target.value = D[`g${s.raio}_rmax`];
     }
+    if (e.target.id === 'm_foto' && e.target.files[0]) {
+      const a = e.target.files[0]; aviso('Preparando a foto.');
+      return jpeg(a, 1400, .6).then(({ url, p }) => { passo(); const w = win.LC / win.e, c = [(win.LC / 2 - win.ox) / win.e, (210 - win.oy) / win.e]; Object.assign(D, { foto: url, foto_p: String(+p.toFixed(5)), foto_w: Mapa.txt(Math.min(w, 420 / win.e / p)), foto_x: Mapa.txt(c[0]), foto_y: Mapa.txt(c[1]) }); medida = []; movefoto = false; atualizar(); aviso('Foto no mapa. Agora toque em dois pontos de distância conhecida para acertar a escala.'); }).catch(() => aviso('Não consegui ler essa imagem. Use JPEG ou PNG.'));
+    }
+    if (s.hg) { passo(); D[`g${s.hg}_hgancho`] = v; return atualizar(); }
     if (s.lanca) { passo(); Mapa.mudar(D, +s.lanca, () => { D[`g${s.lanca}_lanca`] = v; }); e.target.blur(); atualizar(); }
   });
   $('mover').addEventListener('click', e => {
@@ -474,6 +551,14 @@
       montar(); $('mover').querySelector('[data-fim]').focus();
     }
     if ('toca' in s) tocar();
+    if ('medir' in s) { medida = medida ? null : []; movefoto = false; desenharMedida(); painelMapa(tela); $('mover').querySelector('[data-medir]').focus(); }
+    if ('movefoto' in s) { movefoto = !movefoto; medida = null; desenharMedida(); painelMapa(tela); $('mover').querySelector('[data-movefoto]').focus(); }
+    if ('tirafoto' in s) { passo(); for (const k of Mapa.FOTO) delete D[k]; movefoto = false; medida = null; atualizar(); }
+    if ('escala' in s) {
+      const real = Calc.num($('m_real').value, false), k = real / distMedida(), ft = Mapa.layout(D).foto; if (!(real > 0) || !isFinite(k) || !ft) return aviso('Digite a distância real em metros, como 12,5.');
+      if (ft.w * k > 500 || ft.w * k < 2) return aviso('Com essa medida a foto teria menos de 2 m ou mais de 500 m de largura. Confira os dois pontos.');
+      passo(); const [x, y] = medida[0]; D.foto_w = Mapa.txt(ft.w * k); D.foto_x = Mapa.txt(x + (ft.x - x) * k); D.foto_y = Mapa.txt(y + (ft.y - y) * k); medida = null; movefoto = true; atualizar(); aviso('Escala acertada. Arraste o fundo do mapa para encaixar a foto.');
+    }
     if ('mais' in s) {
       const l = Mapa.via(D); if (l.length > 5) return aviso('O trajeto aceita até 6 pontos.');
       passo(); const p = Mapa.layout(D).poses, q = p[Mapa.layout(D).ultimo]; l.push([+q.x.toFixed(1), +q.y.toFixed(1)]); D.via = JSON.stringify(l); atualizar(); $('mover').querySelector('[data-mais]').focus(); aviso('Arraste o ponto numerado para mudar o caminho.');
@@ -489,7 +574,7 @@
     if ('alinha' in s) { passo(); Mapa.soltar(D); for (const g of [1, 2]) if (D[`g${g}_rmin`]) delete D[`g${g}_rmin`]; montar(); }
   });
 
-  const carregar = d => { feitos = []; sim = null; D = d; nomeando = null; manter = false; aba = 0; delete achados[1]; delete achados[2]; montar(); };
+  const carregar = d => { medida = null; movefoto = false; feitos = []; sim = null; D = d; nomeando = null; manter = false; aba = 0; delete achados[1]; delete achados[2]; montar(); };
   const confirmar = (t, fn) => { $('confmsg').textContent = t; $('conf').hidden = false; acao = fn; $('sim').focus(); };
   const trocar = (t, fn) => D.exemplo ? fn() : confirmar(t, fn);
 
@@ -497,12 +582,18 @@
   $('form').addEventListener('input', e => {
     const k = e.target.dataset.k; if (!k) return;
     D[k] = e.target.value; clearTimeout(timer);
+    if (k === 'solo') { delete D.solotipo; $('solotipo').value = ''; }
+    if (k === 'solotipo') { const s = Calc.SOLOS.find(s => s[0] === D[k]); D.solo = s ? String(s[2]) : ''; $('solo').value = D.solo; }
+    // Altura do gancho e folga do braço foram lidas para o alcance anterior.
+    if (/_rmax$/.test(k) && !Mapa.ativo(D)) { delete D[k.slice(0, 3) + 'hgancho']; delete D[k.slice(0, 3) + 'bracook']; }
     if (k.endsWith('_rmax') && Mapa.ativo(D)) Mapa.aoRaio(D, +k[1], Calc.num(D[k], false));
     if (k.endsWith('_patola') || k.endsWith('_rmax') && !Mapa.ativo(D)) delete D[k.slice(0, 3) + 'patref']; if (k.endsWith('_tabela')) delete D[k.replace('tabela', 'tabcfg')];
-    if (k === 'qtd' || k === 'destino' || k.endsWith('usaman')) { if (k === 'qtd') D.limite = D.qtd === '2' ? '75' : '80'; montar(); $(k).focus(); }
+    if (k === 'qtd' || ['destino', 'nr18', 'rotina', 'outro', 'plataf'].includes(k) || k.endsWith('usaman') || k.endsWith('_equip')) { if (k === 'qtd') D.limite = D.qtd === '2' ? '75' : '80'; montar(); $(k).focus(); }
     else timer = setTimeout(() => atualizar(), 200);
   });
+  $('form').addEventListener('input', e => { const k = e.target.dataset.ps; if (!k) return; if (/^\d$/.test(k)) PS.m[k] = e.target.value; else PS[k] = e.target.value; if (k === 'forma') { PS.m = ['', '', '']; montar(); $('d_peso').querySelector('select').focus(); } else mostrarPeso(); });
   $('form').addEventListener('change', async e => {
+    if (e.target.dataset.manual && e.target.files[0]) { const k = e.target.dataset.manual; try { D[k] = (await jpeg(e.target.files[0], 1700, .65)).url; montar(); aviso('Foto da tabela anexada. Ela sai no fim do PDF.'); } catch { aviso('Não consegui ler essa imagem. Use JPEG ou PNG.'); } return; }
     if (e.target.dataset.cor && e.target.value) {
       const z = e.target.dataset.cor, p = preDe(z), [mm, n] = e.target.value.split(':').map(Number), antes = { ...D };
       Object.assign(D, Object.fromEntries(Object.entries(Sugestao.corrente(mm, n)).map(([k, v]) => [p + k, v]))); delete D[z]; if (n === 1) D[p + 'vao'] = '0'; montar();
@@ -523,6 +614,8 @@
     if (s.acha) acharGuindaste(+s.acha);
     if (s.usa) usarGuindaste(+s.usa[0], s.usa.slice(2));
     if (s.maisg) { achados[s.maisg].mais = true; montar(); }
+    if (s.tiramanual) { delete D[s.tiramanual]; montar(); }
+    if (e.target.id === 'ps_usa') { const p = pesoCalc(), antes = { ...D }; if (!p) return; D.peso = String(Math.ceil(p)); D.origem = 'estimado'; if (!(Calc.num(D.margem, false) >= 10)) D.margem = '10'; montar(); $('d_sel_peca').open = true; $('peso').focus(); aviso('Peso preenchido como estimado, com margem de 10% ou mais.', () => { D = antes; montar(); }); }
     if (e.target.id === 'tiralogo') { delete D.logo; montar(); }
     if (s.nomear || s.cancela) { nomeando = s.nomear || null; const z = s.nomear || s.cancela, el = document.querySelector(`.sl[data-z="${z}"]`); el.innerHTML = el._h = barra(z); (s.nomear ? $('nome_' + z) : $(z)).focus(); }
     if (s.ok) salvarItem(s.ok, $('nome_' + s.ok).value);
@@ -553,19 +646,45 @@
   }
   const nomeArq = () => 'plano-' + ((D.numero || 'rigging').normalize('NFD').replace(/[^\w-]+/g, '-') || 'rigging');
   $('salvar').onclick = () => entregar(nomeArq() + '.json', new Blob([JSON.stringify(D, null, 2)], { type: 'application/json' }));
-  $('pdf').onclick = async () => {
-    clearTimeout(timer); atualizar(); $('pdf').disabled = true; aviso('Gerando o PDF.');
+  async function fazerPdf(bt, fim) {
+    clearTimeout(timer); atualizar(); bt.disabled = true; aviso('Gerando o PDF.');
     try {
       const doc = new jspdf.jsPDF({ orientation: 'landscape', unit: 'pt', format: [842, 595], compress: true });
       doc.setProperties({ title: 'Plano de movimentação de carga ' + (D.numero || '') });
       for (const [i, s] of folhas.entries()) { if (i) doc.addPage([842, 595], 'landscape'); await svg2pdf.svg2pdf(new DOMParser().parseFromString(s, 'image/svg+xml').documentElement, doc, { x: 0, y: 0, width: 842, height: 595 }); }
-      await entregar(nomeArq() + '.pdf', doc.output('blob'));
+      await fim(doc.output('blob'));
     } catch (e) { console.error(e); aviso('Não consegui gerar o PDF: ' + e.message); }
-    $('pdf').disabled = false;
+    bt.disabled = false;
+  }
+  $('pdf').onclick = () => fazerPdf($('pdf'), b => entregar(nomeArq() + '.pdf', b));
+  // Celular: manda o PDF direto para o WhatsApp ou e-mail. O navegador só abre a janela logo após um toque, daí o segundo botão.
+  { let pronto = null; const podeArq = (() => { try { return !!navigator.canShare?.({ files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })] }); } catch { return false; } })();
+    $('enviar').hidden = !podeArq || !!window.claude?.use;
+    const manda = async a => { try { await navigator.share({ files: [a], title: a.name }); pronto = null; $('enviar').textContent = 'Enviar PDF'; } catch (e) { if (e.name === 'AbortError') { pronto = null; $('enviar').textContent = 'Enviar PDF'; } else { pronto = { a, s: JSON.stringify(D) }; $('enviar').textContent = 'PDF pronto: enviar agora'; aviso('PDF pronto. Toque em Enviar agora.'); } } };
+    $('enviar').onclick = () => pronto && pronto.s === JSON.stringify(D) ? manda(pronto.a) : fazerPdf($('enviar'), b => manda(new File([b], nomeArq() + '.pdf', { type: 'application/pdf' }))); }
+  // Link com o plano dentro do próprio endereço, depois do #: nada passa por servidor.
+  const naWeb = /^https?:$/.test(location.protocol) && !window.claude?.use && 'CompressionStream' in window;
+  const passar = async (b, S) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new S('deflate-raw'))).arrayBuffer());
+  $('link').hidden = !naWeb;
+  $('link').onclick = async () => {
+    const d = { ...D }; for (const k of ['logo', 'pid', 'foto', 'g1_mem', 'g2_mem', 'g1_manual', 'g2_manual']) delete d[k]; for (const k in d) if (d[k] === '' || k.includes('sel_')) delete d[k];
+    const z = await passar(new TextEncoder().encode(JSON.stringify(d)), CompressionStream), u = location.origin + location.pathname + '#p=' + btoa(String.fromCharCode(...z)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    try { await navigator.clipboard.writeText(u); aviso('Link copiado. Quem abrir vê e altera uma cópia do plano. Fotos e logotipo não vão no link.'); } catch { prompt('Copie o link do plano:', u); }
   };
+  async function doLink() {
+    const p = location.hash.match(/^#p=([\w-]{10,60000})$/)?.[1]; if (!p || !naWeb) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    try {
+      const b = Uint8Array.from(atob(p.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), d = aceita(JSON.parse(new TextDecoder().decode(await passar(b, DecompressionStream)))); if (!d) throw 0;
+      delete d.pid; trocar('O plano do link vai substituir o que está na tela.', () => { carregar(d); aviso('Plano do link aberto. As alterações ficam só neste aparelho.'); });
+    } catch { aviso('Este link de plano está incompleto. Peça para enviarem de novo.'); }
+  }
+  addEventListener('hashchange', doLink);
+  // Funciona sem internet depois da primeira visita.
+  if (naWeb && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
   if (window.claude?.use) claude.use('downloads').then(d => { downloads = d; }).catch(() => { });
   window.claude?.hot?.snapshot?.(() => ({ D }));
   Cad.iniciar(() => { if (D) barras(); }, o => aceita(o));
-  const iniciar = s => carregar(aceita(s?.D) || aceita(ler('rig-plano')) || doExemplo());
+  const iniciar = s => { carregar(aceita(s?.D) || aceita(ler('rig-plano')) || doExemplo()); doLink(); };
   window.claude?.hot?.ready ? claude.hot.ready(iniciar) : iniciar(window.claude?.hot?.data);
 }

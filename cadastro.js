@@ -3,15 +3,15 @@
 (function (raiz) {
   const TIPOS = {
     guindaste: { um: 'Guindaste', varios: 'Guindastes', porG: true,
-      campos: ['modelo', 'nominal', 'bc', 'bl', 'contrapeso', 'jib', 'pesog', 'cauda', 'tabela', 'tabun', 'fonte', 'vento', 'moitao', 'capmoitao', 'capperna', 'ckgm', 'operador'],
+      campos: ['equip', 'prop', 'propcnpj', 'propend', 'manut', 'ano', 'serie', 'modelo', 'nominal', 'bc', 'bl', 'contrapeso', 'jib', 'pesog', 'cauda', 'tabela', 'tabun', 'fonte', 'vento', 'moitao', 'capmoitao', 'capperna', 'ckgm', 'operador'],
       // Mudam a cada içamento: apagados ao trocar de guindaste, para ninguém herdar o valor errado.
-      limpa: ['lanca', 'angulo', 'rmax', 'rmin', 'cmax', 'cmin', 'patola', 'patref', 'mem', 'passadas', 'cabo'],
+      limpa: ['lanca', 'angulo', 'rmax', 'rmin', 'cmax', 'cmin', 'patola', 'patref', 'mem', 'passadas', 'cabo', 'hgancho', 'bracook', 'manual'],
       nome: d => [d.modelo, d.contrapeso && `contrapeso ${d.contrapeso} t`, d.bc && d.bl && `base ${d.bc} x ${d.bl} m`].filter(Boolean).join(', ') },
     linga: { um: 'Amarração', varios: 'Amarrações', porG: true, campos: ['ltipo', 'ldesc', 'pernas', 'lcomp', 'lkgm', 'lcap', 'lang', 'usaman', 'manilha', 'outros'],
       limpa: [], nome: d => [d.ltipo, d.ldesc, d.pernas && d.lcomp && `${d.pernas} x ${d.lcomp} m`].filter(Boolean).join(' ') },
     apoio: { um: 'Dormentes', varios: 'Dormentes', porG: true, campos: ['dqtd', 'dcomp', 'dlarg'], limpa: [], nome: d => d.dcomp && d.dlarg ? `${d.dqtd || ''} de ${d.dcomp} x ${d.dlarg} cm`.trim() : '' },
     peca: { um: 'Peça', varios: 'Peças', campos: ['peca', 'forma', 'peso', 'origem', 'margem', 'comprimento', 'largura', 'altura', 'pega'], limpa: ['d1', 'd2'], nome: d => d.peca || '' },
-    cliente: { um: 'Cliente e local', varios: 'Clientes e locais', campos: ['cliente', 'local', 'area'], limpa: [], nome: d => [d.cliente, d.local, d.area].filter(Boolean).join(', ') },
+    cliente: { um: 'Cliente e local', varios: 'Clientes e locais', campos: ['cliente', 'local', 'area', 'endereco'], limpa: [], nome: d => [d.cliente, d.local, d.area].filter(Boolean).join(', ') },
     equipe: { um: 'Responsáveis', varios: 'Responsáveis', campos: ['elaborador', 'cargoelab', 'aprovador', 'cargoaprov', 'crea'], limpa: [], nome: d => [d.elaborador, d.aprovador].filter(Boolean).join(' e ') },
     empresa: { um: 'Empresa', varios: 'Empresas', campos: ['empresa', 'contato', 'logo'], limpa: [], nome: d => d.empresa || '' },
     plano: { um: 'Plano', varios: 'Planos', nome: d => [d.numero, d.peca, d.cliente].filter(Boolean).join(', ') }

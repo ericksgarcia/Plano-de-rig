@@ -15,6 +15,7 @@
     if (d.qtd === '2' && !(n('d1') > 0 && n('d2') > 0)) falta.push('distâncias do centro de gravidade aos ganchos');
     if (falta.length) return { falta, lista: [] };
     const base = { ...d, [p + 'rmax']: v(raio) };
+    delete base[p + 'equip'];
     for (const k of ['angulo', 'cmax', 'cmin', 'patola', 'patref', 'cabo', 'tabcfg']) delete base[p + k];
     if (!(n(p + 'rmin') > 0 && n(p + 'rmin') <= raio)) delete base[p + 'rmin'];
     Object.assign(base, { [p + 'cabo']: '0', [p + 'ckgm']: '0', [p + 'passadas']: '1', [p + 'jib']: '0', [p + 'outros']: d[p + 'outros'] || '0' });
@@ -23,6 +24,7 @@
     const achar = R => {
       const melhor = new Map(); base[p + 'rmax'] = v(R); if (Calc.num(base[p + 'rmin']) > R) delete base[p + 'rmin'];
       for (const it of itens) {
+        if (it.dados.equip === 'munck') continue; // a altura do munck só sai do diagrama dele
         const x = it.dados, nom = Calc.num(x.nominal); if (!nom || !x.tabela) continue;
         const cp = Calc.num(x.contrapeso) ?? Infinity, chave = (it.meu ? 'm' : '') + x.modelo, ja = melhor.get(chave);
         if (ja && ja.cp <= cp) continue;
@@ -42,6 +44,14 @@
     for (const q of [.85, .7, .55, .4, .3]) { const R = Math.floor(raio * q * 2) / 2, l = R > 2 ? achar(R) : []; if (l.length) return { falta, lista: [], perto: R, quantos: l.length }; }
     return { falta, lista };
   }
-  raiz.Sugestao = { guindastes, corrente, CORRENTES, RESERVA };
+  // Peso pela forma e pelo material. Medidas: metros, e espessura em milímetros.
+  const FORMAS = { bloco: ['Bloco ou chapa', ['Comprimento, m', 'Largura, m', 'Espessura ou altura, mm']], cilindro: ['Cilindro maciço ou eixo', ['Comprimento, m', 'Diâmetro, mm']], tubo: ['Tubo', ['Comprimento, m', 'Diâmetro externo, mm', 'Espessura da parede, mm']], perfil: ['Perfil, trilho ou viga', ['Comprimento, m', 'Peso por metro, kg/m']] };
+  const MATERIAIS = [['aco', 'Aço', 7850], ['ferro', 'Ferro fundido', 7300], ['concreto', 'Concreto armado', 2500], ['aluminio', 'Alumínio', 2700], ['agua', 'Água', 1000]];
+  function peso(forma, m, mat, qtd = 1) {
+    const [a, b, c] = m, ro = MATERIAIS.find(x => x[0] === mat)?.[2], ok = (forma === 'perfil' || ro) && qtd > 0 && FORMAS[forma][1].every((_, i) => m[i] > 0);
+    if (!ok || forma === 'tubo' && 2 * c > b) return null;
+    return qtd * { bloco: () => a * b * c / 1000 * ro, cilindro: () => Math.PI * (b / 2000) ** 2 * a * ro, tubo: () => Math.PI * ((b / 2000) ** 2 - (b / 2000 - c / 1000) ** 2) * a * ro, perfil: () => a * b }[forma]();
+  }
+  raiz.Sugestao = { FORMAS, MATERIAIS, peso, guindastes, corrente, CORRENTES, RESERVA };
   if (typeof module !== 'undefined') module.exports = raiz.Sugestao;
 })(typeof window !== 'undefined' ? window : globalThis);

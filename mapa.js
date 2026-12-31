@@ -1,7 +1,9 @@
 // Mapa do içamento: posições em metros (x para a direita, y para baixo) e o que sai delas: raios, folgas e setor da lança.
 (function (raiz) {
-  const Calc = raiz.Calc || require('./calc.js'), num = t => Calc.num(t, false), f = Calc.f, rad = g => g * Math.PI / 180;
+  const Calc = raiz.Calc || require('./calc.js'), Nr18 = raiz.Nr18 || require('./nr18.js'), num = t => Calc.num(t, false), f = Calc.f, rad = g => g * Math.PI / 180;
   const CHAVES = ['via', 'p_x', 'p_y', 'p_giro', 'f_x', 'f_y', 'f_giro', ...[1, 2].flatMap(i => ['x', 'y', 'giro'].map(k => `g${i}_${k}`))];
+  // Foto do local (drone, satélite ou planta) atrás do mapa: imagem, largura real em metros, altura/largura e centro.
+  const FOTO = ['foto', 'foto_w', 'foto_p', 'foto_x', 'foto_y'];
   const PASSO = 0.5; // m entre duas posições conferidas no trajeto; fino para não pular um poste
   // Posição pode ser negativa, então não usa o leitor de números do formulário.
   const pos = t => { const v = typeof t === 'string' && t.trim() ? Number(t) : NaN; return Math.abs(v) <= 500 ? v : null; };
@@ -24,6 +26,8 @@
     const ini = { x: p('p_x') ?? 0, y: p('p_y') ?? 0, a: rad(p('p_giro') ?? 0) };
     const fim = p('f_x') != null && p('f_y') != null ? { x: p('f_x'), y: p('f_y'), a: rad(p('f_giro') ?? p('p_giro') ?? 0) } : null;
     const m = { dois, w, c, hy, my: dois ? (hy[0] + hy[1]) / 2 : 0, ini, fim, via: fim ? via(d) : [], ativo: ativo(d) };
+    const fw = p('foto_w'), fp = p('foto_p');
+    m.foto = fw > 0 && fp > 0 && /^data:image\/jpeg;base64,[\w+/=]+$/.test(d.foto || '') ? { href: d.foto, w: fw, h: fw * fp, x: p('foto_x') ?? 0, y: p('foto_y') ?? 0 } : null;
     m.gancho = (pose, k) => loc(pose, 0, hy[k]);
     m.peca = pose => ret(pose, -w / 2, w / 2, m.my - c / 2, m.my + c / 2);
     m.g = hy.map((_, k) => {
@@ -110,7 +114,7 @@
     d[`g${i}_x`] = txt(x - R * Math.cos(g.lanca)); d[`g${i}_y`] = txt(y - R * Math.sin(g.lanca));
   }
   // Valores digitados que só valem para uma lança num raio. Ao mudar, saem do plano mas ficam guardados; ao voltar, reaparecem.
-  const GUARDA = ['angulo', 'cabo', 'cmax'];
+  const GUARDA = ['angulo', 'cabo', 'cmax', 'hgancho', 'bracook'];
   function mudar(d, i, fn) {
     const p = `g${i}_`, chave = () => ['lanca', 'rmax', 'contrapeso', 'bc', 'bl'].map(k => num(d[p + k]) ?? '').join('|');
     const k0 = chave(), r0 = num(d[p + 'rmax']), v = {};
@@ -175,17 +179,18 @@
         const d = Math.min(...base), min = Math.max(VALA_MIN, VALA_FATOR * o.H), cai = [m.ini, m.fim].some(p => p && distancia(m.peca(p), o.base) < 0);
         return c(d < 0 || cai ? 'falha' : d < min ? 'atencao' : 'ok', f(d) + ' m', `${f(min)} m ou mais até os dormentes`, cai ? 'A peça está apoiada em cima da vala.' : d < min ? `Afaste o ${quem(base.indexOf(d))} ou tenha laudo do solo que permita menos.` : 'Critério: 2 vezes a profundidade e no mínimo 2 m.');
       }
-      if (r.sobe == null || !r.alt || r.guindastes.some(g => !g.lanca || !g.rmax)) return c('pendente', '-', 'distância da lança e da carga', 'Informe lança, raio, altura da peça e subida.');
+      if (r.sobe == null || !r.alt || r.guindastes.some(g => !g.lanca || !g.rmax)) return c('pendente', '-', 'distância da lança e da carga', r.guindastes.some(g => g.munck) ? 'Informe raio, linga, altura da peça e subida.' : 'Informe lança, raio, altura da peça e subida.');
+      // O braço do munck dobra para cima e pode ficar mais alto que a reta até a ponta: na rede, só conta a distância de lado.
       const rede = o.t === 'rede', H = o.H, l = [];
       // Na rede, passar por cima não conta como folga: só vale a distância de lado ou por baixo do cabo.
       const vao = (dxy, z) => rede ? Math.hypot(Math.max(0, dxy), Math.max(0, H - z)) : dxy > 0 || z > H ? Math.hypot(Math.max(0, dxy), Math.max(0, z - H)) : dxy;
       m.g.forEach((g, k) => {
         const q = r.guindastes[k], centro = doPonto([g.x, g.y], o.base);
-        if (!rede) { l.push([base[k], `patolas do ${quem(k)}`]); if (H > 1) l.push([centro - q.cauda, `contrapeso do ${quem(k)} ao girar`]); }
+        if (!rede) { l.push([base[k], `patolas do ${quem(k)}`]); if (H > 1 && !q.munck) l.push([centro - q.cauda, `contrapeso do ${quem(k)} ao girar`]); }
         for (const p of m.poses) {
           const [x, y] = m.gancho(p, k), R = Math.hypot(x - g.x, y - g.y), b = Math.atan2(y - g.y, x - g.x), a = !q.anguloEst && Math.abs(R - q.rmax) < .11 ? rad(q.angulo) : R < q.lanca ? Math.acos(R / q.lanca) : 0;
           const n = Math.ceil(q.lanca / PASSO);
-          for (let i = 0; i <= n; i++) { const s = q.lanca * i / n, u = R - q.lanca * Math.cos(a) + s * Math.cos(a); l.push([vao(doPonto([g.x + u * Math.cos(b), g.y + u * Math.sin(b)], o.base), Calc.PE_LANCA + s * Math.sin(a) + (rede ? .5 : -.5)) - Calc.MEIA_LANCA * (rede ? 1 : 0), `lança do ${quem(k)}`]); }
+          for (let i = 0; i <= n; i++) { const s = q.lanca * i / n, u = R - q.lanca * Math.cos(a) + s * Math.cos(a); l.push([vao(doPonto([g.x + u * Math.cos(b), g.y + u * Math.sin(b)], o.base), rede && q.munck ? H : Calc.PE_LANCA + s * Math.sin(a) + (rede ? .5 : -.5)) - Calc.MEIA_LANCA * (rede ? 1 : 0), `${q.munck ? 'braço' : 'lança'} do ${quem(k)}`]); }
         }
       });
       m.poses.forEach((p, i) => { const ponta = !i || i === m.poses.length - 1; l.push([vao(distancia(m.peca(p), o.base), rede ? r.sobe + r.alt : ponta ? 0 : r.sobe), ponta && !rede ? 'peça apoiada' : 'peça no trajeto']); });
@@ -205,9 +210,10 @@
     const geo = sincronizar(d), r = Calc.calcular(d, geo); r.mapa = layout(d); r.geo = geo;
     if (obs.some(o => o.t === 'rede')) for (const c of r.checks) if (c.nome === 'Rede elétrica próxima') c.nota = 'Exige análise pela NR-10 antes de içar.';
     if (geo) r.checks.push(...riscos(r.mapa, r));
+    r.checks.push(...Nr18.verificacoes(d, r));
     r.veredito = Calc.veredito(r.checks);
     return r;
   }
-  raiz.Mapa = { CHAVES, OBST, via, obstaculos, mudar, onde, por, riscos, analisar, ativo, layout, geo, fixar, soltar, aoRaio, sincronizar, distancia, loc, ret, txt };
+  raiz.Mapa = { CHAVES, FOTO, OBST, via, obstaculos, mudar, onde, por, riscos, analisar, ativo, layout, geo, fixar, soltar, aoRaio, sincronizar, distancia, loc, ret, txt };
   if (typeof module !== 'undefined') module.exports = raiz.Mapa;
 })(typeof window !== 'undefined' ? window : globalThis);

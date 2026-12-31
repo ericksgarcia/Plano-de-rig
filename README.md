@@ -17,9 +17,29 @@ Ela também não verifica olhais nem resistência da peça. As hipóteses saem i
 - **Corrente grau 8 pronta**: preenche bitola, peso e capacidade. A capacidade vem da definição do grau (800 MPa, fator 4; 1,4 para duas pernas e 2,1 para três ou quatro, a 45°). Vale a plaqueta.
 - **Corrigir** nas verificações aplica o valor que resolve: passadas, dormentes ou subida.
 
+- **Calcular o peso pela forma**: chapa, cilindro, tubo ou perfil, por material. Entra como peso estimado, com margem de 10% ou mais.
+
+## Caminhão munck
+
+Em **Tipo de equipamento**, escolha munck. A tabela tem duas colunas: alcance e capacidade. A altura máxima do gancho e a folga entre braço e peça são lidas por você no diagrama do fabricante; sem elas o plano fica pendente. A dobra dos braços no desenho é ilustrativa.
+
+## Obra de construção civil
+
+Com **É obra de construção civil?** em Sim, o plano cobra o conteúdo do item 18.10.1.17 da NR-18 (`nr18.js`) e imprime uma folha com o que foi informado e o que falta. É ajuda para conferir, não garante conformidade.
+
+## Vento e solo
+
+O vento pode ser digitado em km/h ou m/s. Se veio da previsão do tempo, que vale a 10 m do piso, a ferramenta corrige para a altura da ponta da lança. Sem laudo do solo, dá para escolher o tipo; o plano fica em atenção até haver ensaio.
+
+## Enviar
+
+- **Enviar PDF**: no celular, manda direto para WhatsApp ou e-mail.
+- **Copiar link do plano**: só com o app publicado em um site. O plano vai dentro do próprio link, sem fotos nem logotipo. Quem tiver o link vê os dados.
+- Publicado em um site, abre sem internet depois da primeira visita e pode ser instalado no celular.
+
 ## Folhas do PDF
 
-Resumo, dados de cada guindaste, corte, posição final, topo, patolamento e amarração, curva de carga, memória de cálculo, verificações, sequência da operação, análise de risco, conferência em campo e condições gerais. Sequência, riscos e conferência são gerados em `campo.js` com os números do plano; a equipe completa no local.
+Resumo, dados de cada guindaste, corte, posição final, topo, diagrama de alcance, patolamento e amarração, curva de carga, memória de cálculo, verificações, sequência da operação, análise de risco, lista de verificação do equipamento, plano de carga NR-18, conferência em campo, condições gerais e foto da página do manual. Sequência, riscos e conferência são gerados em `campo.js` com os números do plano; a equipe completa no local.
 
 **Pedir os dados que faltam** monta a mensagem para o cliente ou para o dono do guindaste.
 
@@ -35,6 +55,7 @@ Em **Mover guindastes**, arraste guindastes e peça com o mouse, o dedo ou as se
 - **O que há em volta**: prédios, rede elétrica e valas entram no mapa com medidas. A ferramenta acusa a menor distância até lança, contrapeso, patolas e peça.
 - Ângulo, cabo e capacidade digitados à mão ficam guardados por lança e raio: somem ao afastar e voltam ao retornar.
 - A carga por patola é corrigida para o raio novo, na pior direção. Depois de conferir, use **Conferi no manual**.
+- **Foto do local**: ponha imagem de drone, satélite ou planta, vista de cima, atrás do mapa. Use **Medir no mapa** em algo de tamanho conhecido para acertar a escala.
 - **Inclinação do terreno**: calcula quanto calçar as patolas.
 
 O mapa só conhece o que foi marcado nele. A visita ao local continua necessária.
@@ -52,8 +73,10 @@ As fontes da biblioteca, o que falta e os outros manuais estão em `MANUAIS.md`.
 - `biblioteca.js`: tabelas de carga de fabricantes
 - `cadastro.js`: itens reutilizáveis
 - `calc.js`: contas e verificações
+- `nr18.js`: conteúdo exigido pela NR-18 e lista de verificação
 - `mapa.js`: posições, raios e folgas tirados do mapa
-- `desenhos.js`: vistas 3D, corte e topo
+- `desenhos.js`: vistas 3D, corte, topo e diagrama de alcance
+- `sw.js`, `manifest.webmanifest`: uso sem internet e instalação
 - `folhas.js`: folhas do PDF
 - `app.js`: formulário
 - `testes/`: rode com `node --test testes/*.test.js`
