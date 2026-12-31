@@ -50,7 +50,9 @@ Em **3D**, arraste para girar e use a roda ou dois dedos para aproximar. A vista
 
 ## Folhas do PDF
 
-Resumo, vistas 3D, dados de cada guindaste, corte, posição final, topo, diagrama de alcance, patolamento e amarração, curva de carga, memória de cálculo, verificações, sequência da operação, análise de risco, lista de verificação do equipamento, plano de carga NR-18, conferência em campo, condições gerais e foto da página do manual. Sequência, riscos e conferência são gerados em `campo.js` com os números do plano; a equipe completa no local.
+O PDF sai como prancha de desenho técnico: moldura com grade, logotipo, carimbo e tabelas numeradas. Primeiro vem uma folha por guindaste, as vistas de topo, corte e isométrica em traço, a posição final, o detalhe de patolamento e amarração e as considerações. Depois vêm os anexos: vista 3D, mapa do local, diagrama de alcance, curva de carga, memória de cálculo, verificações, sequência da operação, análise de risco, lista de verificação, plano de carga NR-18, conferência em campo, condições gerais e foto da página do manual. A situação do plano aparece no alto de todas as folhas.
+
+Os desenhos em traço saem do modelo 3D. Em aparelho sem WebGL, entram os desenhos simples. Sequência, riscos e conferência são gerados em `campo.js` com os números do plano; a equipe completa no local.
 
 **Pedir os dados que faltam** monta a mensagem para o cliente ou para o dono do guindaste.
 

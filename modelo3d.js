@@ -22,7 +22,7 @@
     if (id.length === 3) sai.push(id); return sai;
   }
   function montar(r, op = {}) {
-    const m = r.mapa, pose = op.final && m.fim ? m.fim : m.ini, partes = [], circulos = [], rotulos = [], usados = new Set();
+    const m = r.mapa, pose = op.final && m.fim ? m.fim : m.ini, partes = [], circulos = [], rotulos = [], cotas = [], usados = new Set();
     let camada = 'PISO';
     const poe = (cor, faces) => partes.push({ cor, camada, faces });
     // Sólido entre dois contornos iguais (mesmo número de pontos), com tampas.
@@ -231,7 +231,7 @@
     }
 
     // Peça
-    camada = 'PECA'; const o = pose, w = r.larg, c = r.comp, al = r.alt, z0 = op.final && m.fim ? r.hdest ?? num(op.d?.hdest) ?? r.sobe : r.sobe, y0 = m.my - c / 2, BR = '#dfe4e6';
+    camada = 'PECA'; const o = pose, w = r.larg, c = r.comp, al = r.alt, z0 = op.final && (m.fim || r.hdest > 0) ? r.hdest ?? num(op.d?.hdest) ?? r.sobe : r.sobe, y0 = m.my - c / 2, BR = '#dfe4e6';
     if (r.forma === 'cilindro') tubo(BR, P(o, 0, y0, z0 + al / 2), P(o, 0, y0 + c, z0 + al / 2), Math.min(al, w) / 2, 36);
     else if (r.forma === 'rodas') {
       const q = Math.min(al * .2, c * .09), k = (cor, u0, u1, t0, t1, a0, a1) => caixa(o, cor, w * u0, w * u1, y0 + c * t0, y0 + c * t1, z0 + al * a0, z0 + al * a1);
@@ -256,6 +256,8 @@
       tubo(PT, [G[0], G[1], gz + .1], [G[0], G[1], gz + .34], .05, 10); tubo(PT, P(mo, -.09, 0, gz + .02), P(mo, .09, 0, gz + .02), .045, 10); tubo(PT, P(mo, .09, 0, gz + .02), P(mo, .12, 0, gz + .16), .035, 10); }
       camada = 'LINGAS_' + g.i; for (const [i, j] of g.pernas > 2 ? [[-1, -1], [1, -1], [-1, 1], [1, 1]] : g.pernas === 1 ? [[0, 0]] : [[-1, 0], [1, 0]]) tubo('#c0392b', G, P(pose, v * i, m.hy[k] + (g.pernas > 2 ? Math.min(v, c / 2) : 0) * j, zp), .022, 6);
       if (g.rmax) circulos.push({ camada: 'RAIO_MAXIMO', x: q.x, y: -q.y, r: g.rmax, cor: '#666666' }, { camada: 'AREA_ISOLADA', x: q.x, y: -q.y, r: Math.ceil(g.rmax + Math.max(w || 0, c || 0) / 2), cor: '#d3202a' });
+      // Pontos para as cotas das folhas: eixo da lança e pernas da linga.
+      cotas.push({ pino: g.munck ? null : P(t, -M.recuo, 0, M.pino), ponta: P(t, raio, 0, ponta), giro: [q.x, -q.y, 0], raio, gancho: G, pega: P(pose, v, m.hy[k] + (g.pernas > 2 ? Math.min(v, c / 2) : 0), zp), pega2: P(pose, -v, m.hy[k] + (g.pernas > 2 ? Math.min(v, c / 2) : 0), zp), base: z0, cauda: g.cauda });
       rotulos.push({ x: q.x, y: -q.y, texto: `${g.munck ? 'Munck' : 'Guindaste'}${r.dois ? ' ' + g.i : ''}`, modelo: g.munck ? null : M });
     });
     // O que há em volta
@@ -268,7 +270,7 @@
     }
     camada = 'POSICAO_FINAL'; if (m.fim && !op.final) { const p = m.peca(m.fim); p.forEach((a, i) => { const b = p[(i + 1) % 4]; tubo('#1f6feb', [a[0], -a[1], .03], [b[0], -b[1], .03], .03, 4); }); }
     let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; const cabe = (v, i) => { if (v < mn[i]) mn[i] = v; if (v > mx[i]) mx[i] = v; }; for (const p of partes) { for (const f of p.faces) for (const v of f) for (let i = 0; i < 3; i++) cabe(v[i], i); if (p.tri) for (let i = 0; i < p.tri.length; i++) cabe(p.tri[i], i % 3); }
-    return { partes, circulos, rotulos, usados: [...usados], caixa: [mn, mx] };
+    return { partes, circulos, rotulos, cotas, pecaA: pose.a || 0, usados: [...usados], caixa: [mn, mx] };
   }
 
   // DXF R12 em metros: abre no AutoCAD, BricsCAD, FreeCAD, SketchUp Pro e outros. Cada conjunto numa camada.

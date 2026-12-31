@@ -100,5 +100,42 @@
     const ft = r.mapa.foto; if (ft) await new Promise(ok => { const i = new Image(); i.onload = i.onerror = () => setTimeout(ok, 30); i.src = ft.href; });
     apontar(tipo, r, mod, w, h); rend.setPixelRatio(1); rend.setSize(w, h, false); rend.render(cena, camera(w, h)); const u = tela.toDataURL('image/jpeg', .88); Object.assign(cam, antes); return u;
   }
-  raiz.Visor3d = { mostrar, foto, zoom };
+  // Desenho em traço, como no CAD: só linhas visíveis, caminhão em amarelo e o resto em preto. Vista paralela, sem perspectiva.
+  // vistas: [{ w, h, tipo, so, margem }]. Devolve a imagem de cada uma e a posição das cotas nela, de 0 a 1.
+  async function traco(r, d, final, vistas) {
+    await preparar(); const mod = raiz.Modelo3d.montar(r, { d, final }), AMA = '#dcd940', K = mod.cotas, sai = [], q3 = new T.Vector3();
+    const plano = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]), linha = K.length > 1 && Math.hypot(K[1].giro[0] - K[0].giro[0], K[1].giro[1] - K[0].giro[1]) > 1 ? plano(K[0].giro, K[1].giro) : plano(K[0].giro, K[0].ponta);
+    const grupos = new Map(), junta = ls => { const a = new Float32Array(ls.reduce((s, l) => s + l.length, 0)); let i = 0; for (const l of ls) { a.set(l, i); i += l.length; } return a; };
+    for (const p of mod.partes) {
+      const car = /^(CAMINHAO|PATOLAS)/.test(p.camada) && p.cor !== '#c79a5e' && p.cor !== '#24282b', pneu = p.cor === '#24282b' && /^(CAMINHAO|PECA)/.test(p.camada), k = p.camada + (car ? '|a' : pneu ? '|n' : '|p'); if (!grupos.has(k)) grupos.set(k, { v: [], e: [], car, camada: p.camada, pneu }); const g = grupos.get(k); let v = p.tri;
+      if (!v) { v = []; for (const f of p.faces) for (let i = 1; i + 1 < f.length; i++) v.push(...f[0], ...f[i], ...f[i + 1]); }
+      g.v.push(v); if (p.tri) g.e.push(p.fio); else { const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(v, 3)); const e = new T.EdgesGeometry(b, 32); g.e.push(e.attributes.position.array); e.dispose(); b.dispose(); }
+    }
+    for (const g of grupos.values()) { g.tri = junta(g.v); g.fio = junta(g.e); }
+    const ant = { tm: rend.toneMapping, pr: rend.getPixelRatio() }; rend.toneMapping = T.NoToneMapping; rend.setPixelRatio(1);
+    try { for (const V of vistas) {
+      const usa = [...grupos.values()].filter(g => !V.so || V.so.test(g.camada)), az = { cima: -Math.PI / 2, corte: linha - Math.PI / 2, iso: linha - Math.PI / 2 - .62, frente: mod.pecaA * -1 - Math.PI / 2 }[V.tipo], el = { cima: Math.PI / 2 - 1e-6, corte: 0, iso: .56, frente: 0 }[V.tipo];
+      const c = new T.OrthographicCamera(-1, 1, 1, -1, 1, 1000), dir = [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)], ct = mod.caixa[0].map((v, i) => (v + mod.caixa[1][i]) / 2); c.up.set(0, V.tipo === 'cima' ? 1 : 0, V.tipo === 'cima' ? 0 : 1); c.position.set(...ct.map((v, i) => v + dir[i] * 400)); c.lookAt(...ct); c.updateMatrixWorld();
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; const iv = c.matrixWorldInverse, mede = (x, y, z) => { q3.set(x, y, z).applyMatrix4(iv); x0 = Math.min(x0, q3.x); x1 = Math.max(x1, q3.x); y0 = Math.min(y0, q3.y); y1 = Math.max(y1, q3.y); z0 = Math.min(z0, -q3.z); z1 = Math.max(z1, -q3.z); };
+      for (const g of usa) if (!V.foco || V.foco.test(g.camada)) for (let i = 0; i < g.tri.length; i += 3) mede(g.tri[i], g.tri[i + 1], g.tri[i + 2]);
+      const [mt, md, mb, me] = V.margem || [.05, .05, .05, .05], W = V.w, H = V.h, e = Math.max((x1 - x0) / (W * (1 - me - md)), (y1 - y0) / (H * (1 - mt - mb)));
+      const lx = (x0 + x1) / 2 - e * W * (1 + me - md) / 2, by = (y0 + y1) / 2 - e * H * (1 + mb - mt) / 2; Object.assign(c, { left: lx, right: lx + e * W, bottom: by, top: by + e * H, near: Math.max(.1, z0 - 60), far: z1 + 60 }); c.updateProjectionMatrix(); rend.setSize(W, H, false);
+      const cen = new T.Scene(), geos = usa.map(g => { const b = new T.BufferGeometry(); b.setAttribute('position', new T.BufferAttribute(g.tri, 3)); const l = new T.BufferGeometry(); l.setAttribute('position', new T.BufferAttribute(g.fio, 3)); return { g, b, l }; }), fundo = new T.Color('#ffffff'), alvo = new T.WebGLRenderTarget(W, H), px = new Uint8Array(W * H * 4), id = new Uint8Array(W * H * 4);
+      const passe = mat => { cen.clear(); for (const o of geos) { const m = new T.Mesh(o.b, mat(o.g)); m.frustumCulled = false; cen.add(m); } };
+      // Profundidade e dono de cada ponto: daí saem os contornos das partes curvas.
+      const dep = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide }); dep.blending = T.NoBlending; passe(() => dep); cen.background = null; rend.setClearColor('#ffffff', 1); rend.setRenderTarget(alvo); rend.clear(); rend.render(cen, c); rend.readRenderTargetPixels(alvo, 0, 0, W, H, px);
+      const ma = new T.MeshBasicMaterial({ color: '#ff0000', side: T.DoubleSide }), mp = new T.MeshBasicMaterial({ color: '#000000', side: T.DoubleSide }); passe(g => g.car ? ma : mp); rend.render(cen, c); rend.readRenderTargetPixels(alvo, 0, 0, W, H, id); rend.setRenderTarget(null);
+      const cheio = cor => new T.MeshBasicMaterial({ color: cor, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 }), branco = cheio('#ffffff'), preto = cheio('#2a2a2a'), la = new T.LineBasicMaterial({ color: AMA }), lp = new T.LineBasicMaterial({ color: '#111111' }); passe(g => g.pneu ? preto : branco); for (const o of geos) { if (e < .012 && /^(CABO|LINGAS)/.test(o.g.camada)) continue; const l = new T.LineSegments(o.l, o.g.car ? la : lp); l.frustumCulled = false; cen.add(l); }
+      if (V.tipo === 'cima' || V.tipo === 'iso') for (const k of mod.circulos) { const iso = k.camada === 'AREA_ISOLADA', l = new T.Line(new T.BufferGeometry().setFromPoints(Array.from({ length: 241 }, (_, i) => new T.Vector3(k.x + k.r * Math.cos(i / 120 * Math.PI), k.y + k.r * Math.sin(i / 120 * Math.PI), .005))), iso ? new T.LineDashedMaterial({ color: '#c8323a', dashSize: .5, gapSize: .35 }) : lp); l.computeLineDistances(); cen.add(l); }
+      cen.background = fundo; rend.render(cen, c); const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d'); cx.drawImage(tela, 0, 0); const im = cx.getImageData(0, 0, W, H), D = new Float32Array(W * H), F = c.far - c.near, U = 255 / 256;
+      for (let i = 0; i < D.length; i++) { const j = i * 4; D[i] = (px[j] / 255 * U / 16777216 + px[j + 1] / 255 * U / 65536 + px[j + 2] / 255 * U / 256 + px[j + 3] / 255 * U) * F; if (px[j] === 255 && px[j + 1] === 255 && px[j + 2] === 255 && px[j + 3] === 255) D[i] = F + 5; }
+      const lim = Math.max(.05, e * 3); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x, a = D[i]; if (a > F) continue; const h = D[i - 1] + D[i + 1] - 2 * a, v = D[i - W] + D[i + W] - 2 * a; if (h > lim || v > lim) { const j = ((H - 1 - y) * W + x) * 4, am = id[i * 4] > 128; im.data[j] = am ? 220 : 17; im.data[j + 1] = am ? 217 : 17; im.data[j + 2] = am ? 64 : 17; } }
+      cx.putImageData(im, 0, 0); const pr = p => { if (!p) return null; q3.set(...p).project(c); return [(q3.x + 1) / 2, (1 - q3.y) / 2]; };
+      sai.push({ u: cv.toDataURL('image/png'), m: 1 / e / W, asp: W / H, k: K.map(o => ({ pino: pr(o.pino), ponta: pr(o.ponta), giro: pr(o.giro), gancho: pr(o.gancho), pega: pr(o.pega), pega2: pr(o.pega2), raio: o.raio })) });
+      geos.forEach(o => { o.b.dispose(); o.l.dispose(); }); alvo.dispose(); [dep, ma, mp, branco, preto, la, lp].forEach(x => x.dispose());
+      await new Promise(ok => setTimeout(ok));
+    } } finally { rend.setRenderTarget(null); rend.toneMapping = ant.tm; rend.setPixelRatio(ant.pr); }
+    return sai;
+  }
+  raiz.Visor3d = { mostrar, foto, traco, zoom };
 })(window);

@@ -44,7 +44,7 @@
   const EQUIP = ['equip', 'Tipo de equipamento', op([['', 'Guindaste telescópico'], ['munck', 'Caminhão munck (guindauto)']]), '', 1];
   const DONO = new Set(['prop', 'propcnpj', 'propend', 'manut', 'ano', 'serie']);
   // O munck não tem moitão com passadas nem contrapeso; o alcance e a altura saem do diagrama dele.
-  const SO_GUINDASTE = new Set(['contrapeso', 'cauda', 'capperna', 'ckgm', 'lanca', 'angulo', 'passadas', 'cabo']), SO_MUNCK = new Set(['hgancho', 'bracook']);
+  const SO_GUINDASTE = new Set(['roldanas', 'contrapeso', 'cauda', 'capperna', 'ckgm', 'lanca', 'angulo', 'passadas', 'cabo']), SO_MUNCK = new Set(['hgancho', 'bracook']);
   const NO_MUNCK = { moitao: ['Peso do gancho', 'Digite 0 se a tabela já desconta'], capmoitao: ['Capacidade do gancho'], rmax: ['Alcance máximo de trabalho'], rmin: ['Alcance mínimo de trabalho'], tabela: ['Cole a tabela do manual', 'Uma linha por alcance: alcance e capacidade. Use a tabela com as patolas como vão ficar.'], pesog: ['Peso do caminhão com o munck'], jib: ['Desconto por lança manual ou acessório'], bc: ['Base de apoio: comprimento', 'Da patola ao eixo traseiro, ou entre patolas'], fonte: ['Manual e página', 'Se vale por cima da cabine, escreva 360'] };
   const GUIN = [
     { t: 'Guindaste', tipo: 'guindaste', cad: [
@@ -60,6 +60,7 @@
       ['vento', 'Vento máximo do fabricante', 'm/s'],
       ['moitao', 'Peso do moitão', 'kg'],
       ['capmoitao', 'Capacidade do moitão', 't'],
+      ['roldanas', 'Número de roldanas do moitão', 'nº', '', 1],
       ['capperna', 'Capacidade por perna de cabo', 'kg'],
       ['ckgm', 'Peso do cabo', 'kg/m'],
       ['pesog', 'Peso do guindaste sem contrapeso', 'kg', 'Só para estimar a patola', 1],
@@ -85,6 +86,7 @@
     { t: 'Amarração', tipo: 'linga', cad: [
       ['ltipo', 'Tipo de linga', op([['', 'Escolha'], ['Linga de corrente', 'Corrente'], ['Cinta', 'Cinta'], ['Linga de cabo de aço', 'Cabo de aço']]), '', 1],
       ['ldesc', 'Bitola ou descrição', 'txt', '', 1],
+      ['lforn', 'Quem fornece os acessórios', 'txt', 'Em branco: sua empresa', 1],
       ['pernas', 'Número de pernas', 'nº'],
       ['lcomp', 'Comprimento de cada perna', 'm'],
       ['lkgm', 'Peso de cada perna', 'kg/m'],
@@ -373,7 +375,7 @@
     document.querySelectorAll('#form summary').forEach(s => { const n = s.parentNode.querySelectorAll('.falta').length; s.dataset.n = n ? n + ' a preencher' : ''; });
     barras(); pedir();
     folhas = gerar(D, r, fotos?.s === JSON.stringify(D) ? fotos : null);
-    $('folhas').innerHTML = folhas.join('');
+    $('folhas').innerHTML = folhas.join(''); if (!fotos || fotos.s !== JSON.stringify(D)) preverDepois();
     if (!gravar('rig-plano', D) && !cheio) { cheio = true; aviso('O navegador está sem espaço para guardar este plano. Baixe o arquivo do plano para não perder.'); }
   }
 
@@ -395,10 +397,19 @@
     const v = pede3d; pede3d = null;
     Visor3d.mostrar(no3d, r, D, { vista: v, final: final3d, vale: () => vista === 'iso' }).then(() => { if (tela === r) $('v3o').textContent = 'Arraste para girar, use dois dedos ou a roda para aproximar. ' + Folhas.origem(D, r) + ' ' + Folhas.creditos(r, D); }).catch(e => { console.error(e); vista === 'iso' && ($('cena').innerHTML = `<svg viewBox="0 0 1000 420" role="img" aria-label="Desenho do içamento">${iso(r, 0, 8, 1000, 408)}</svg>`); });
   }
+  // Prévia com o desenho definitivo: só quando as folhas estão à vista e a pessoa parou de mexer.
+  let previa = null, aVista = false, semTraco = false;
+  function preverDepois() { clearTimeout(previa); if (!aVista || semTraco) return; previa = setTimeout(async () => { const s = JSON.stringify(D), im = await fazerFotos(); if (!im) { semTraco = da3d(tela); return; } if (s === JSON.stringify(D)) { folhas = gerar(D, tela, im); $('folhas').innerHTML = folhas.join(''); } }, 900); }
+  if ('IntersectionObserver' in window) new IntersectionObserver(l => { aVista = l.at(-1).isIntersecting; if (aVista && tela && fotos?.s !== JSON.stringify(D)) preverDepois(); }).observe($('folhas'));
   // Imagens do modelo para o PDF. Se o aparelho não tiver 3D, as folhas saem com o desenho simples.
   async function fazerFotos() {
     const s = JSON.stringify(D), r = tela; if (!da3d(r)) return null; if (fotos?.s === s) return fotos;
-    try { fotos = { s, resumo: await Visor3d.foto(r, D, 1440, 1300), livre: await Visor3d.foto(r, D, 2100, 1190), lateral: await Visor3d.foto(r, D, 1160, 1290, 'lateral'), cima: await Visor3d.foto(r, D, 1160, 1290, 'cima') }; } catch (e) { console.error(e); fotos = null; }
+    try {
+      // 3 pontos de imagem por ponto do papel, na proporção exata de cada quadro da folha.
+      const K = 3, tres = [{ w: 1167, h: 797, tipo: 'cima', margem: [.11, .07, .1, .07] }, { w: 1167, h: 801, tipo: 'corte', foco: /^(?!OBSTACULOS)/, margem: [.14, .1, .06, .1] }, { w: 1167, h: 1604, tipo: 'iso', margem: [.07, .05, .05, .05] }], n = r.guindastes.length;
+      const ini = await Visor3d.traco(r, D, false, [...tres, ...r.guindastes.map((g, k) => ({ w: 1167, h: Math.round((n > 1 ? k ? 251 : 249.1 : 500.1) * K), tipo: 'frente', so: new RegExp(`^(PECA|LINGAS_${g.i}|CABO_${g.i})$`), foco: new RegExp(`^(PECA|LINGAS_${g.i})$`), margem: [.2, .06, .05, .06] }))]);
+      fotos = { s, ini: ini.slice(0, 3), amarra: ini.slice(3), fim: r.hdest > 0 || r.mapa.fim ? await Visor3d.traco(r, D, true, tres) : null, livre: await Visor3d.foto(r, D, 2100, 1190) };
+    } catch (e) { console.error(e); fotos = null; }
     if (vista === 'iso') ver3d(tela); return fotos;
   }
 
