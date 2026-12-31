@@ -89,6 +89,8 @@
   // Primeira folha: o que é, se passa e quanto sobra.
   const imagem = (u, X, Y, W, H) => `<image x="${X}" y="${Y}" width="${W}" height="${H}" preserveAspectRatio="xMidYMid meet" href="${u}"/>`;
   const origem = (d, r) => r.guindastes.map(g => { const m = g.munck ? null : raiz.Modelos.achar(d[`g${g.i}_modelo`]); return (r.dois ? `Guindaste ${g.i}: ` : '') + (m ? `${r.dois ? 'm' : 'M'}edidas do manual, página ${m.pag} do PDF` + (m.est ? ` (proporção do desenho: ${m.est})` : '') : (r.dois ? 'm' : 'M') + 'áquina ilustrativa, sem medidas do fabricante'); }).join('. ') + '.';
+  // Base CAD usada em cada guindaste e crédito dos autores (licença CC BY pede o nome).
+  const creditos = (r, d = {}) => { const E = raiz.Encaixe, us = raiz.CAD ? [...new Set([...r.guindastes.map(g => E.qual(g.munck ? null : raiz.Modelos.achar(r.mapa.g[g.i - 1]?.modelo) || raiz.Modelos.generico(raiz.Calc.num(d[`g${g.i}_nominal`]) || 80), g.munck)), ...(r.guindastes.some(g => !g.munck) ? ['moitao'] : [])])].filter(b => raiz.CAD[b]) : []; return us.length ? 'Desenho de máquina semelhante, ajustado às medidas do modelo; não é o desenho do fabricante. Modelos 3D adaptados: ' + us.map(E.credito).join('; ') + '.' : ''; };
   function resumo(d, r, X, Y, W, FIM, foto) {
     const x = X + 494, w = W - 494, [msg, cor] = VEREDITO[r.veredito]; let y = Y;
     let s = (foto ? imagem(foto, X, Y + 6, 480, FIM - Y - 22) : iso(r, X, Y + 6, 480, FIM - Y - 22)) + T(X, FIM - 2, 'Representação simplificada, em proporção com os dados informados.', { c: '#666', t: 6.5 });
@@ -114,7 +116,7 @@
     const paginas = [], X = 24, W = 794, Y = 66, FIM = 528;
     const nova = (tit, corpo) => paginas.push([tit, corpo]);
     nova('Resumo', resumo(d, r, X, Y, W, FIM, fotos?.resumo));
-    if (fotos?.livre) nova('Vista 3D', imagem(fotos.livre, X, Y, W, FIM - Y - 12) + T(X, FIM - 2, 'Modelo 3D em escala. ' + origem(d, r), { c: '#666', t: 6.5 }));
+    if (fotos?.livre) nova('Vista 3D', imagem(fotos.livre, X, Y, W, FIM - Y - 26) + quebra('Modelo 3D em escala. ' + origem(d, r) + ' ' + creditos(r, d), W, 6.5).slice(0, 3).map((t, i, a) => T(X, FIM - 2 - (a.length - 1 - i) * 8, t, { c: '#666', t: 6.5 })).join(''));
     if (fotos?.lateral) nova('Vistas 3D lateral e superior', T(X, Y + 8, 'Lateral', { b: 1 }) + imagem(fotos.lateral, X, Y + 12, W / 2 - 8, FIM - Y - 28) + T(X + W / 2 + 8, Y + 8, 'Superior', { b: 1 }) + imagem(fotos.cima, X + W / 2 + 8, Y + 12, W / 2 - 8, FIM - Y - 28) + T(X, FIM - 2, 'Tracejado cinza: raio máximo. Tracejado vermelho: área a isolar. As cotas estão nas vistas de corte e de topo.', { c: '#666', t: 6.5 }));
     for (const g of r.guindastes) {
       const p = 'g' + g.i + '_', v = k => d[p + k], w = 389, x2 = X + w + 16;
@@ -220,5 +222,5 @@
       return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 842 595" width="842" height="595" role="img" aria-label="Folha ${i + 1}: ${esc(tit)}">${s}</svg>`;
     });
   }
-  raiz.Folhas = { gerar, origem, corte, topo, iso, alcance, VEREDITO, NOME, esc };
+  raiz.Folhas = { gerar, origem, creditos, corte, topo, iso, alcance, VEREDITO, NOME, esc };
 })(window);

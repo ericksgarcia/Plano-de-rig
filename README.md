@@ -41,9 +41,9 @@ O vento pode ser digitado em km/h ou m/s. Se veio da previsão do tempo, que val
 
 Em **3D**, arraste para girar e use a roda ou dois dedos para aproximar. A vista mostra guindaste, lança, patolas, dormentes, lingas, peça, obstáculos e a foto do local, em escala.
 
-- 27 dos 28 modelos da biblioteca usam as medidas do manual do fabricante (`modelos.js`): eixos, base de patolas, pino da lança, altura, largura e raio do contrapeso. O SANY STC800T5 e qualquer outra máquina saem com desenho genérico. Muncks também são genéricos.
+- 27 dos 28 modelos da biblioteca usam as medidas do manual do fabricante (`modelos.js`): eixos, base de patolas, pino da lança, altura, largura e raio do contrapeso. O SANY STC800T5 e qualquer outra máquina saem com medidas genéricas. Muncks também.
 - Onde o manual não cota uma medida, ela foi tirada da proporção do desenho. A lista está em `modelos.js` e a folha 3D do PDF avisa.
-- Os desenhos são nossos. Nenhum arquivo ou desenho dos fabricantes está no projeto, e os detalhes são simplificados.
+- Os desenhos partem de modelos 3D prontos, com licença livre (CC BY 4.0) e crédito aos autores em `cad/CREDITOS.md`. São quatro máquinas: Liebherr LTM 1060 (2 a 5 eixos), um multieixo pesado (7 e 8 eixos), Grove RT (terreno acidentado) e um munck. Cada guindaste usa a mais parecida, ajustada às suas medidas: **não é o desenho do fabricante**.
 - **Baixar CAD 3D (DXF)**: arquivo em metros, com camadas separadas, para AutoCAD e similares.
 - Nas máquinas com medidas, o mapa usa a posição real das patolas, que não é centrada no giro, e o caminhão inteiro, com cabine.
 - A ponta da lança segue a conta do plano, que supõe o pé da lança a 2,5 m do piso e no centro do giro.
@@ -88,6 +88,8 @@ As fontes da biblioteca, o que falta e os outros manuais estão em `MANUAIS.md`.
 - `mapa.js`: posições, raios e folgas tirados do mapa
 - `modelos.js`: medidas dos guindastes, com a página do manual
 - `modelo3d.js`: sólidos 3D e arquivo DXF
+- `cad/`: peças dos modelos 3D e créditos
+- `encaixe.js`: carrega as peças e ajusta às medidas de cada guindaste
 - `visor3d.js`: tela 3D e imagens do PDF
 - `desenhos.js`: vistas 3D, corte, topo e diagrama de alcance
 - `sw.js`, `manifest.webmanifest`: uso sem internet e instalação

@@ -393,7 +393,7 @@
     if (foco) $('v3b').querySelector(`[data-v3=${foco}]`)?.focus();
     $('v3o').textContent = 'Arraste para girar, use dois dedos ou a roda para aproximar. ' + Folhas.origem(D, r);
     const v = pede3d; pede3d = null;
-    Visor3d.mostrar(no3d, r, D, { vista: v, final: final3d, vale: () => vista === 'iso' }).catch(e => { console.error(e); vista === 'iso' && ($('cena').innerHTML = `<svg viewBox="0 0 1000 420" role="img" aria-label="Desenho do içamento">${iso(r, 0, 8, 1000, 408)}</svg>`); });
+    Visor3d.mostrar(no3d, r, D, { vista: v, final: final3d, vale: () => vista === 'iso' }).then(() => { if (tela === r) $('v3o').textContent = 'Arraste para girar, use dois dedos ou a roda para aproximar. ' + Folhas.origem(D, r) + ' ' + Folhas.creditos(r, D); }).catch(e => { console.error(e); vista === 'iso' && ($('cena').innerHTML = `<svg viewBox="0 0 1000 420" role="img" aria-label="Desenho do içamento">${iso(r, 0, 8, 1000, 408)}</svg>`); });
   }
   // Imagens do modelo para o PDF. Se o aparelho não tiver 3D, as folhas saem com o desenho simples.
   async function fazerFotos() {

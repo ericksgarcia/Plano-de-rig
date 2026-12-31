@@ -176,4 +176,4 @@ Cuidados:
 
 ## Medidas dos desenhos 3D
 
-As medidas em `modelos.js` vieram dos mesmos manuais. O campo `pag` é a página do PDF e `est` lista o que o manual não cota e foi tirado da proporção do desenho. O manual do SANY STC800T5 não traz cotas, por isso ele sai com desenho genérico.
+As medidas em `modelos.js` vieram dos mesmos manuais. O campo `pag` é a página do PDF e `est` lista o que o manual não cota e foi tirado da proporção do desenho. O manual do SANY STC800T5 não traz cotas, por isso ele sai com medidas genéricas. O formato das máquinas vem dos modelos em `cad/`, não dos manuais.
