@@ -12,18 +12,21 @@
       ['origem', 'De onde veio o peso?', op([['', 'Escolha'], ['fabricante', 'Fabricante ou plaqueta'], ['balança', 'Balança'], ['projeto', 'Projeto'], ['estimado', 'Estimado']])],
       ['margem', 'Margem sobre o peso', '%', 'Cobre incerteza e impacto. Digite 0 se não houver.'],
       ['comprimento', 'Comprimento', 'm'],
-      ['largura', 'Largura', 'm', 'Lado voltado para a lança'],
+      ['largura', 'Largura', 'm', 'Na direção da lança: de perto para longe do guindaste'],
       ['altura', 'Altura', 'm'],
       ['pega', 'Altura dos pontos de pega', 'm', 'Medida da base da peça']], aqui: [
-      ['sobe', 'Quanto a base vai subir', 'm'],
+      ['saida', 'De onde a peça sai?', op([['', 'Escolha'], ['piso', 'Do piso'], ['carreta', 'De cima da carreta'], ['base', 'De cima de base ou estrutura']])],
+      ['hsaida', 'Altura desse apoio', 'm', 'Do piso até a carreta ou base'],
+      ['sobe', 'Altura máxima da base da peça', 'm', 'Medida do piso, no ponto mais alto do trajeto'],
+      ['vira', 'A peça vai ser virada ou posta de pé?', SN, 'Se for, cada guindaste é calculado com o peso todo', 0, 2],
       ['destino', 'Onde a peça vai ficar?', op([['', 'Escolha'], ['piso', 'No piso'], ['carreta', 'Sobre carreta'], ['base', 'Sobre base ou estrutura']])],
       ['hdest', 'Altura do apoio final', 'm', 'Do piso até a carreta ou base'],
       ['d1', 'Do centro de gravidade ao gancho 1', 'm', 'Medida na horizontal', 0, 2],
       ['d2', 'Do centro de gravidade ao gancho 2', 'm', 'Medida na horizontal', 0, 2]] },
     { t: 'Local', aqui: [
-      ['nr18', 'É obra de construção civil?', SN, 'Se for, o plano segue o conteúdo da NR-18'],
+      ['nr18', 'É obra, reforma, demolição ou manutenção de edifício ou via?', SN, 'Se for, o plano segue o conteúdo da NR-18'],
       ['solotipo', 'Não tem laudo? Tipo de solo', op([['', 'Tenho laudo ou ensaio'], ...Calc.SOLOS.map(s => [s[0], `${s[1]}: ${s[2]} kg/cm²`])]), 'Só para estudo. Aterro e solo mole: peça ensaio', 1],
-      ['solo', 'Resistência do solo', 'kg/cm²', 'Laudo ou ensaio do terreno'],
+      ['solo', 'Resistência do solo', 'kg/cm²', 'Laudo ou ensaio. 10 t/m² são 1 kg/cm²'],
       ['incl', 'Inclinação do terreno', '%', 'Plano: 0. Desce 10 cm em 2 m: 5'],
       ['calco', 'Calço disponível por patola', 'cm', 'Só se o terreno for inclinado', 1],
       ['ventoprev', 'Vento previsto', 'num'],
@@ -36,7 +39,9 @@
     ['duracao', 'Duração prevista do uso', 'txt', 'Ex.: 1 dia, 3 semanas'],
     ['rotina', 'É movimentação de rotina?', SN],
     ['pt', 'Permissão de trabalho', 'txt', 'Obrigatória quando não é rotina'],
-    ['outro', 'Há outro equipamento de guindar perto?', SN],
+    ['interf', 'Há prédio, vala, árvore ou outra interferência perto?', SN, 'Se houver, marque no mapa'],
+    ['desloca', 'A peça vai para outro lugar?', SN, 'Se for, marque a posição final no mapa'],
+    ['outro', 'Há outro equipamento de guindar perto?', SN, 'Além dos deste plano'],
     ['outromed', 'O que evita o choque entre eles', 'txt', 'Sinaleiro coordenando ou sistema anticolisão'],
     ['plataf', 'Há plataforma de carga e descarga?', SN],
     ['platafdoc', 'Lista de verificação da plataforma', 'txt', 'Número ou nome do documento anexo'],
@@ -49,8 +54,8 @@
   const GUIN = [
     { t: 'Guindaste', tipo: 'guindaste', cad: [
       ['modelo', 'Marca e modelo', 'txt', '', 1],
-      ['nominal', 'Capacidade nominal', 't', '', 1],
-      ['contrapeso', 'Contrapeso', 't'],
+      ['nominal', 'Capacidade nominal', 't'],
+      ['contrapeso', 'Contrapeso', 't', 'Digite 0 se não houver'],
       ['bc', 'Base de apoio: comprimento', 'm', 'Entre centros das patolas'],
       ['bl', 'Base de apoio: largura', 'm'],
       ['jib', 'Desconto por jib ou acessório', 'kg', 'Digite 0 se não houver'],
@@ -58,10 +63,10 @@
       ['tabun', 'Unidade da tabela', op([['kg', 'kg'], ['t', 'toneladas']])],
       ['fonte', 'Manual e página', 'txt', 'Use a tabela da configuração exata'],
       ['vento', 'Vento máximo do fabricante', 'm/s'],
-      ['moitao', 'Peso do moitão', 'kg'],
+      ['moitao', 'Peso do moitão', 'kg', 'Bloco do gancho. Está na plaqueta dele'],
       ['capmoitao', 'Capacidade do moitão', 't'],
       ['roldanas', 'Número de roldanas do moitão', 'nº', '', 1],
-      ['capperna', 'Capacidade por perna de cabo', 'kg'],
+      ['capperna', 'Capacidade por perna de cabo', 'kg', 'Tração máxima do guincho em uma linha'],
       ['ckgm', 'Peso do cabo', 'kg/m'],
       ['pesog', 'Peso do guindaste sem contrapeso', 'kg', 'Só para estimar a patola', 1],
       ['cauda', 'Raio de giro do contrapeso', 'm', 'Em branco: 4,5', 1],
@@ -73,14 +78,14 @@
       ['propend', 'Endereço do dono ou locador', 'txt', '', 1],
       ['manut', 'Quem monta e faz manutenção', 'txt', 'Nome, CNPJ e endereço', 1]], aqui: [
       ['lanca', 'Comprimento da lança', 'm'],
-      ['angulo', 'Ângulo da lança', 'graus', 'Em branco: estimado', 1],
-      ['rmax', 'Raio máximo de trabalho', 'm'],
+      ['angulo', 'Ângulo da lança', 'graus', 'Em branco: calculado', 1],
+      ['rmax', 'Raio máximo de trabalho', 'm', 'Do centro de giro do guindaste ao gancho'],
       ['cmax', 'Capacidade no raio máximo', 'kg', 'Em branco: lida da tabela'],
       ['rmin', 'Raio mínimo de trabalho', 'm', 'Em branco: igual ao máximo', 1],
       ['cmin', 'Capacidade no raio mínimo', 'kg', 'Em branco: lida da tabela', 1],
       ['hgancho', 'Altura máxima do gancho nesse alcance', 'm', 'Do piso. Leia no diagrama do manual'],
       ['bracook', 'No diagrama, o braço passa livre da peça?', SN],
-      ['passadas', 'Passadas de cabo', 'nº'],
+      ['passadas', 'Passadas de cabo', 'nº', 'Linhas de cabo entre a ponta e o moitão'],
       ['cabo', 'Cabo da ponta ao moitão', 'm', 'Em branco: estimado', 1],
       ['patola', 'Carga máxima por patola', 'kg', 'Do fabricante. Em branco: estimada pelo peso', 1]] },
     { t: 'Amarração', tipo: 'linga', cad: [
@@ -94,10 +99,11 @@
       ['lang', 'Ângulo máximo com a vertical', 'graus', 'Da plaqueta, em geral 45 ou 60'],
       ['usaman', 'Usa manilhas?', op([['sim', 'Sim'], ['nao', 'Não']])],
       ['manilha', 'Capacidade de cada manilha', 't'],
-      ['outros', 'Peso de manilhas, balancim e outros', 'kg', 'Digite 0 se não houver']], aqui: [
-      ['vao', 'Distância entre os pontos de pega', 'm', 'Maior distância. Com 1 perna, digite 0']] },
+      ['outros', 'Peso de manilhas, balancim e outros', 'kg', 'Digite 0 se não houver'],
+      ['alte', 'Altura do balancim e das manilhas', 'm', 'Espaço que ocupam entre a peça e o gancho', 1]], aqui: [
+      ['vao', 'Distância entre os pontos de pega', 'm', 'Com 4 pernas, na diagonal. Com 1 perna, digite 0']] },
     { t: 'Dormentes', tipo: 'apoio', cad: [
-      ['dqtd', 'Dormentes por patola', 'nº'],
+      ['dqtd', 'Dormentes por patola', 'nº', 'Lado a lado. Conte só a camada que toca o solo'],
       ['dcomp', 'Comprimento do dormente', 'cm'],
       ['dlarg', 'Largura do dormente', 'cm']], aqui: [] }];
   const DOC = [
@@ -126,17 +132,18 @@
   const branco = () => ({ exemplo: false, qtd: '1', forma: 'caixa', g1_tabun: 'kg', g2_tabun: 'kg', revisao: '0', data: hoje(), limite: '80', ventoun: 'km/h', ventotipo: 'media10', g1_usaman: 'sim', g2_usaman: 'sim' });
   const doExemplo = () => ({ ...Exemplo, data: hoje() });
   // Só aceita textos de chaves conhecidas, venham de arquivo ou do navegador.
-  const chaves = new Set([...Faixas.chaves.map(k => 'ok_' + k), 'logo', 'pid', 'obst', ...[1, 2].flatMap(i => [`g${i}_patref`, `g${i}_mem`, `g${i}_equip`, `g${i}_manual`]), ...Mapa.CHAVES, ...Mapa.FOTO, ...OBRA.aqui.map(c => c[0]), ...[...GERAL, ...DOC].flatMap(b => [...(b.antes || []), ...(b.cad || []), ...b.aqui].map(c => c[0]).concat(b.tipo ? 'sel_' + b.tipo : [])), ...[1, 2].flatMap(i => ['tabcfg', ...GUIN.flatMap(b => [...b.cad, ...b.aqui].map(c => c[0]).concat('sel_' + b.tipo))].map(k => 'g' + i + '_' + k))]);
+  const chaves = new Set([...Faixas.chaves.map(k => 'ok_' + k), 'ok_estab', ...[1, 2].flatMap(i => ['tab', 'umalanca', 'dentro', 'carroc', 'patmin', 'dorm', 'nota'].map(k => `ok_g${i}_${k}`).concat(['patcfg', 'patapp', 'angapp', 'bracfg', 'nota'].map(k => `g${i}_${k}`))), 'logo', 'pid', 'obst', ...[1, 2].flatMap(i => [`g${i}_patref`, `g${i}_mem`, `g${i}_equip`, `g${i}_manual`]), ...Mapa.CHAVES, ...Mapa.FOTO, ...OBRA.aqui.map(c => c[0]), ...[...GERAL, ...DOC].flatMap(b => [...(b.antes || []), ...(b.cad || []), ...b.aqui].map(c => c[0]).concat(b.tipo ? 'sel_' + b.tipo : [])), ...[1, 2].flatMap(i => ['tabcfg', ...GUIN.flatMap(b => [...b.cad, ...b.aqui].map(c => c[0]).concat('sel_' + b.tipo))].map(k => 'g' + i + '_' + k))]);
   const aceita = o => { if (!o || typeof o !== 'object' || !('qtd' in o)) return null; const r = { exemplo: o.exemplo === true }; for (const k of chaves) if (typeof o[k] === 'string') r[k] = o[k]; if (r.qtd !== '2') r.qtd = '1'; return r; };
   const ler = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
   const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
-  let D, downloads = null, timer, acao;
+  const semOk = d => { for (const k in d) if (k.startsWith('ok_')) delete d[k]; return d; }; // quem recebe o plano confere de novo
+  let D, downloads = null, timer, acao, edicao = null, comVolta = false;
   let sumir;
   const aviso = (s, desfazer) => {
-    clearTimeout(sumir); $('msg').textContent = s; if (!s) return;
+    clearTimeout(sumir); $('msg').textContent = s; comVolta = !!(s && desfazer); if (!s) return;
     if (desfazer) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Desfazer'; b.onclick = () => { aviso(''); desfazer(); }; $('msg').append(b); }
     const x = document.createElement('button'); x.type = 'button'; x.textContent = 'Fechar'; x.onclick = () => aviso(''); $('msg').append(x);
-    sumir = setTimeout(() => { $('msg').textContent = ''; }, desfazer ? 15000 : 8000);
+    sumir = setTimeout(() => { $('msg').textContent = ''; comVolta = false; }, desfazer ? 15000 : 8000);
   };
 
   function campo([k, rot, tipo, aj, opc, so], pre = '') {
@@ -151,7 +158,7 @@
     if (k === 'manilha' && D[pre + 'usaman'] === 'nao') return '';
     // Com posição final no mapa, os dois raios saem do trajeto.
     const doMapa = /^r(max|min)$/.test(k) && Mapa.ativo(D) && D.f_x; if (doMapa) aj = 'Calculado no mapa';
-    if (k === 'hdest' && (!D.destino || D.destino === 'piso')) return '';
+    if (k === 'hdest' && (!D.destino || D.destino === 'piso') || k === 'hsaida' && (!D.saida || D.saida === 'piso')) return '';
     const un = typeof tipo === 'string' && !['txt', 'data', 'area', 'tab', 'num'].includes(tipo) ? `, ${tipo}` : '';
     const cab = `${esc(rot)}${un}${aj ? `<small>${esc(aj)}</small>` : ''}`, a = `id="${id}" data-k="${id}"${opc ? '' : ' data-r'}${doMapa ? ' readonly' : ''}`;
     const el = tipo.o ? `<select ${a}>${tipo.o.map(([x, t]) => `<option value="${esc(x)}"${x === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`
@@ -162,11 +169,11 @@
   // Um "encaixe" é onde se escolhe um item do cadastro: sel_peca, g1_sel_guindaste...
   const tipoDe = z => z.replace(/^(g\d_)?sel_/, ''), preDe = z => z.match(/^g\d_/)?.[0] || '';
   const doPlano = z => Object.fromEntries(Cad.TIPOS[tipoDe(z)].campos.map(k => [k, D[preDe(z) + k] || '']));
-  const mudou = (z, it) => { const d = doPlano(z); return Object.keys(d).some(k => d[k] !== (it.dados[k] || '')); };
+  const mudou = (z, it) => { const d = doPlano(z); return Object.keys(d).some(k => k !== 'tabcfg' && k !== 'nota' && d[k] !== (it.dados[k] || '')); };
   let nomeando = null, tela = null, aba = 0, okAberto = false, esperaAberto = false, mapaJa = false; const achados = {};
   function barra(z) {
     const tipo = tipoDe(z), T = Cad.TIPOS[tipo], its = Cad.lista(tipo), it = Cad.item(D[z]), dif = it && mudou(z, it);
-    const tem = Object.entries(doPlano(z)).some(([k, v]) => v && !['usaman', 'tabun', 'forma', 'equip'].includes(k));
+    const tem = Object.entries(doPlano(z)).some(([k, v]) => v && !['usaman', 'tabun', 'forma', 'equip', 'tabcfg', 'nota'].includes(k));
     let h = !its.length ? '' : `<label>${T.um} do cadastro<select id="${z}" data-sel="${z}"><option value="">${its.length ? 'Preencher à mão' : 'Nada cadastrado ainda'}</option>${its.map(o => `<option value="${esc(o.id)}"${it === o ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></label>`;
     if (tipo === 'linga') {
       const i = +z[1], q = tela?.guindastes[i - 1]?.carga;
@@ -194,7 +201,7 @@
   }
   // Calculadora de peso: forma e material. O resultado entra como estimado, com margem.
   const PS = { forma: 'bloco', mat: 'aco', q: '1', m: ['', '', ''] };
-  const pesoCalc = () => Sugestao.peso(PS.forma, PS.m.map(v => Calc.num(v, false)), PS.mat, Calc.num(PS.q, false) || 0);
+  const pesoCalc = () => Sugestao.peso(PS.forma, PS.m.map((v, i) => Calc.num(v, /mm$/.test(Sugestao.FORMAS[PS.forma][1][i]))), PS.mat, Calc.num(PS.q, false) || 0);
   function pesar() {
     const F = Sugestao.FORMAS;
     return `<details id="d_peso" class="ac"><summary>Não sabe o peso? Calcule pela forma</summary><div class="c"><label>Forma<select data-ps="forma">${Object.entries(F).map(([k, v]) => `<option value="${k}"${k === PS.forma ? ' selected' : ''}>${v[0]}</option>`).join('')}</select></label>${PS.forma === 'perfil' ? '' : `<label>Material<select data-ps="mat">${Sugestao.MATERIAIS.map(([k, n]) => `<option value="${k}"${k === PS.mat ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`}${F[PS.forma][1].map((t, i) => `<label>${t}<input data-ps="${i}" inputmode="decimal" value="${esc(PS.m[i])}"></label>`).join('')}<label>Quantidade<input data-ps="q" inputmode="numeric" value="${esc(PS.q)}"></label></div><p id="ps_r"></p><button type="button" id="ps_usa">Usar este peso</button></details>`;
@@ -205,7 +212,7 @@
     const a = achados[i], p = `g${i}_`;
     let h = `<div class="ac"><div class="li"><label>Raio que precisa, m<input id="ach_r${i}" inputmode="decimal" value="${esc(a?.r || D[p + 'rmax'] || '')}"${D.f_x ? ' readonly' : ''}></label><button type="button" data-acha="${i}">Achar guindaste que serve</button></div>`;
     if (a) h += a.falta.length ? `<p>Antes, preencha na etapa Peça: ${esc(a.falta.join(', '))}.</p>` : a.lista.length
-      ? `<ul>${a.lista.slice(0, a.mais ? 30 : 5).map(g => `<li><span>${esc(g.meu ? g.nome : `${g.modelo}, ${f(g.nominal)} t`)}<small>${g.meu ? 'No seu cadastro. ' : ''}${isFinite(g.cp) ? `Contrapeso ${f(g.cp)} t, lança` : 'Lança'} ${g.lanca} m: ${f(g.uso)}% da capacidade a ${g.raio} m</small></span><button type="button" data-usa="${i}:${esc(g.id)}">Usar</button></li>`).join('')}</ul>${!a.mais && a.lista.length > 5 ? `<button type="button" class="ir" data-maisg="${i}">Ver mais ${a.lista.length - 5}</button>` : ''}<p class="n">Conta rápida com os catálogos da biblioteca. Reserva 1,5% da capacidade nominal para moitão e cabo. Depois de escolher, complete os dados e confira com o manual.</p>`
+      ? `<ul>${a.lista.slice(0, a.mais ? 30 : 5).map(g => `<li><span>${esc(g.meu ? g.nome : `${g.modelo}, ${f(g.nominal)} t`)}<small>${g.meu ? 'No seu cadastro. ' : ''}${isFinite(g.cp) ? `Contrapeso ${f(g.cp)} t, lança` : 'Lança'} ${g.lanca} m: ${f(g.uso)}% da capacidade a ${g.raio} m</small></span><button type="button" data-usa="${i}:${esc(g.id)}">Usar</button></li>`).join('')}</ul>${!a.mais && a.lista.length > 5 ? `<button type="button" class="ir" data-maisg="${i}">Ver mais ${a.lista.length - 5}</button>` : ''}<p class="n">Conta rápida com os catálogos da biblioteca. Reserva 1,5% da capacidade nominal para moitão e cabo. Sem linga informada, supõe uma com 60% da maior medida da peça. Depois de escolher, complete os dados e confira com o manual.</p>`
       : `<p>${a.perto ? `Nenhum guindaste da lista serve a ${esc(a.r)} m. Chegando a ${f(a.perto)} m da peça, ${a.quantos > 1 ? a.quantos + ' modelos servem' : 'um modelo serve'}.` : 'Nenhum guindaste da lista serve. Aproxime o guindaste, reduza a altura ou divida a carga entre dois.'}</p>`;
     return h + '</div>';
   }
@@ -218,7 +225,7 @@
   }
   function usarGuindaste(i, id) {
     const antes = { ...D }, a = achados[i].lista.find(g => g.id === id), b = Biblioteca.find(x => x.id === id), z = `g${i}_sel_guindaste`, p = `g${i}_`;
-    const it = Cad.item(id) || Cad.salvar('guindaste', b.nome, b.dados, b.id); if (!it) return aviso('Não consegui salvar. Libere espaço no navegador ou baixe uma cópia do cadastro.');
+    const it = Cad.item(id) || Cad.salvar('guindaste', b.nome, { ...b.dados, nota: b.nota }, b.id); if (!it) return aviso('Não consegui salvar. Libere espaço no navegador ou baixe uma cópia do cadastro.');
     passo(); aplicar(D, z, it); D[p + 'lanca'] = a.lanca;
     if (!Mapa.ativo(D)) D[p + 'rmax'] = a.raio; else if (!D.f_x) Mapa.aoRaio(D, i, Calc.num(a.raio, false));
     delete achados[i]; montar(); $('d_' + z).open = !!$('d_' + z).querySelector('.falta');
@@ -243,7 +250,7 @@
   let manter = false;
   function escolher(z, id) {
     const antes = { ...D }, tipo = tipoDe(z), p = preDe(z), it = Cad.item(id), T = Cad.TIPOS[tipo];
-    if (!it) { delete D[z]; delete D[p + 'tabcfg']; montar(); $('d_' + z).open = true; return; }
+    if (!it) { delete D[z]; montar(); $('d_' + z).open = true; return; }
     aplicar(D, z, it); montar(); $('d_' + z).open = !!$('d_' + z).querySelector('.falta');
     aviso(`${it.nome}: dados preenchidos.` + (tipo === 'guindaste' ? Mapa.ativo(D) ? ' O raio vem do mapa. Informe lança e passadas.' : ' Informe lança, raio e passadas deste içamento.' : ''), () => { D = antes; montar(); });
   }
@@ -251,8 +258,11 @@
     const p = preDe(z), T = Cad.TIPOS[it.tipo];
     for (const k of T.campos) if (it.dados[k]) d[p + k] = it.dados[k]; else delete d[p + k];
     for (const k of T.limpa) delete d[p + k];
+    // Conferências feitas para o item anterior não valem para este.
+    for (const k in d) if (k.startsWith('ok_') && (p ? k.startsWith('ok_' + p) : it.tipo === 'peca')) delete d[k];
+    if (it.tipo === 'peca') for (const g of ['g1_', 'g2_']) for (const k of ['patola', 'patref', 'patcfg', 'patapp', 'mem', 'vao', 'bracook', 'bracfg']) delete d[g + k];
     d[z] = it.id;
-    if (it.tipo === 'guindaste') { d[p + 'tabun'] ||= 'kg'; if (it.dados.tabela) d[p + 'tabcfg'] = Calc.config(d, p); else delete d[p + 'tabcfg']; }
+    if (it.tipo === 'guindaste') { d[p + 'tabun'] ||= 'kg'; if (it.dados.tabela) d[p + 'tabcfg'] ||= Calc.config(d, p); else delete d[p + 'tabcfg']; }
     if (it.tipo === 'linga') d[p + 'usaman'] ||= 'sim';
     if (it.tipo === 'peca') d.forma ||= 'caixa';
   }
@@ -264,25 +274,27 @@
     const tipo = tipoDe(z), p = preDe(z);
     if (!nome.trim()) return aviso('Dê um nome para encontrar este item depois.');
     if (Cad.repetido(tipo, nome, id)) return aviso('Já existe um item com esse nome. Escolha outro.');
+    if (tipo === 'guindaste' && D[p + 'tabela']) D[p + 'tabcfg'] ||= Calc.config(D, p);
     const it = Cad.salvar(tipo, nome, doPlano(z), id);
     if (!it) return aviso('Não consegui salvar. Libere espaço no navegador ou baixe uma cópia do cadastro.');
-    D[z] = it.id; if (tipo === 'guindaste' && D[p + 'tabela']) D[p + 'tabcfg'] = Calc.config(D, p);
+    D[z] = it.id;
     nomeando = null; montar(); $('d_' + z).open = !!$('d_' + z).querySelector('.falta');
     aviso(`${it.nome}: salvo no cadastro. No próximo plano é só escolher na lista.`);
   }
   function salvarPlano() {
     if (D.exemplo) return aviso('Este é o exemplo. Comece um plano novo para salvar.');
-    const { logo, ...d } = D, nome = Cad.TIPOS.plano.nome(D) || 'Plano sem número';
-    const it = Cad.salvar('plano', nome, d, Cad.item(D.pid) ? D.pid : undefined);
+    const { logo, ...d } = D, velho = Cad.item(D.pid), igual = velho && ['numero', 'revisao'].every(k => (velho.dados[k] || '') === (D[k] || '')); if (logo && Cad.item(D.sel_empresa)?.dados.logo !== logo) d.logo = logo;
+    const nome = Cad.TIPOS.plano.nome(D) || 'Plano sem número';
+    const it = Cad.salvar('plano', nome, d, igual ? D.pid : undefined); // número ou revisão nova: outro plano, sem apagar o anterior
     if (!it) return aviso('Não consegui salvar o plano. Baixe o arquivo do plano.');
-    D.pid = it.id; gravar('rig-plano', D); aviso(`${it.nome}: salvo em Cadastro e planos.`);
+    D.pid = it.id; gravar('rig-plano', D); aviso(`${it.nome}: salvo em Cadastro e planos.` + (velho && !igual ? ' O anterior continua guardado.' : ''));
   }
   function abrirPlano(id, modelo) {
     const it = Cad.item(id); if (!it) return;
     trocar(modelo ? 'Um plano novo, copiado deste, vai substituir o que está na tela.' : 'O plano salvo vai substituir o que está na tela.', () => {
-      const d = { ...it.dados, exemplo: false }, e = Cad.item(d.sel_empresa); if (e?.dados.logo) d.logo = e.dados.logo;
+      const d = { ...it.dados, exemplo: false }, e = Cad.item(d.sel_empresa); if (!d.logo && e?.dados.logo) d.logo = e.dados.logo;
       // Solo, vento e rede dependem do dia e do lugar: sempre conferidos de novo.
-      if (modelo) { for (const k of ['numero', 'art', 'solo', 'ventoprev', 'rede', 'incl', 'calco', 'obst', 'obs', 'solotipo', 'pt', 'duracao', 'outro', 'outromed', 'plataf', 'platafdoc', 'isola', 'g1_bracook', 'g2_bracook', ...Mapa.FOTO]) delete d[k]; d.revisao = '0'; d.data = hoje(); }
+      if (modelo) { semOk(d); for (const k of ['rotina', 'interf', 'desloca', 'numero', 'art', 'solo', 'ventoprev', 'rede', 'incl', 'calco', 'obst', 'obs', 'solotipo', 'pt', 'duracao', 'outro', 'outromed', 'plataf', 'platafdoc', 'isola', 'g1_bracook', 'g2_bracook', ...Mapa.FOTO]) delete d[k]; d.revisao = '0'; d.data = hoje(); }
       if (modelo) delete d.pid; else d.pid = it.id;
       $('cad').hidden = true; carregar(d); scrollTo(0, 0);
       aviso(modelo ? 'Plano copiado. Informe de novo número, solo, inclinação, vento, rede elétrica e obstáculos.' : 'Plano aberto.');
@@ -336,7 +348,7 @@
     const b = Biblioteca.find(x => x.id === $('bib').value);
     if (!b) return $('bib').focus();
     if (Cad.item(b.id)) return aviso(`${b.nome}: já está no seu cadastro.`);
-    if (!Cad.salvar('guindaste', b.nome, b.dados, b.id)) return aviso('Não consegui salvar. Libere espaço no navegador ou baixe uma cópia do cadastro.');
+    if (!Cad.salvar('guindaste', b.nome, { ...b.dados, nota: b.nota }, b.id)) return aviso('Não consegui salvar. Libere espaço no navegador ou baixe uma cópia do cadastro.');
     aviso(`${b.nome}: adicionado. Confira os números com o manual da máquina que vai ao serviço.`);
   };
   $('cadastro').onclick = () => { $('cad').hidden = !$('cad').hidden; if (!$('cad').hidden) { painel(); $('cad').scrollIntoView({ block: 'start' }); } };
@@ -346,8 +358,8 @@
   let folhas = [], vista = 'mapa', geo = null;
   document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { vista = b.dataset.v; document.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); atualizar(); });
   $('lista').onclick = e => {
-    if (e.target.dataset.conf) { const antes = { ...D }, v = JSON.parse(e.target.dataset.conf); passo(); for (const [c, x] of Object.entries(v)) if (x) D[c] = x; else delete D[c]; montar(); return aviso('Valor gravado no plano.', () => { D = antes; montar(); }); }
-    if (e.target.dataset.ir?.startsWith('o_')) document.querySelector('[data-v=mapa]').click();
+    if (e.target.dataset.conf) { const antes = { ...D }, v = JSON.parse(e.target.dataset.conf); passo(); for (const [c, x] of Object.entries(v)) if (x) D[c] = x; else delete D[c]; montar(); const l = $('lista'); l.tabIndex = -1; l.focus({ preventScroll: true }); return aviso('Valor gravado no plano.', () => { D = antes; montar(); }); }
+    if (/^(o_|mapa$)/.test(e.target.dataset.ir || '')) document.querySelector('[data-v=mapa]').click();
     const k = e.target.dataset.ir, c = k && $(k); if (c) irPara(c);
   };
   const CONTAS = ['hgancho', 'bracook', 'rmax', 'rmin', 'angulo', 'cabo', 'cmax', 'cmin', 'lanca', 'patola'];
@@ -379,9 +391,14 @@
     avisar(); barras(); pedir(); revisar(r);
     folhas = gerar(D, r, fotos?.s === JSON.stringify(D) ? fotos : null);
     $('folhas').innerHTML = folhas.join(''); if (!fotos || fotos.s !== JSON.stringify(D)) preverDepois();
-    if (!gravar('rig-plano', D) && !cheio) { cheio = true; aviso('O navegador está sem espaço para guardar este plano. Baixe o arquivo do plano para não perder.'); }
+    if (!guardar() && !cheio) { cheio = true; aviso('O navegador está sem espaço para guardar este plano. Baixe o arquivo do plano para não perder.'); }
   }
 
+  // Só grava quando algo mudou: outra aba aberta e parada não apaga o que esta gravou.
+  let gravado = null;
+  function guardar() { const s = JSON.stringify(D); if (s === gravado) return true; try { localStorage.setItem('rig-plano', s); gravado = s; return true; } catch { return false; } }
+  addEventListener('pagehide', () => { if (D) guardar(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && D) guardar(); });
+  let avisouAba = false; addEventListener('storage', e => { if (e.key === 'rig-plano' && !avisouAba) { avisouAba = true; aviso('Há outra aba com um plano aberto. As duas gravam no mesmo lugar. Use só uma, ou clique em Salvar plano antes.'); } });
   const semDado = c => c.status === 'pendente' && (/^-( |$)/.test(c.valor) || c.limite === '-');
   // Aviso embaixo do campo, na hora em que a pessoa digita.
   function avisar() {
@@ -444,7 +461,7 @@
     try {
       // 3 pontos de imagem por ponto do papel, na proporção exata de cada quadro da folha.
       const K = 3, tres = [{ w: 1167, h: 797, tipo: 'cima', margem: [.11, .07, .1, .07] }, { w: 1167, h: 801, tipo: 'corte', foco: /^(?!OBSTACULOS)/, margem: [.14, .1, .06, .1] }, { w: 1167, h: 1604, tipo: 'iso', margem: [.07, .05, .05, .05] }], n = r.guindastes.length;
-      const ini = await Visor3d.traco(r, r.d, false, [...tres, ...r.guindastes.map((g, k) => ({ w: 1167, h: Math.round((n > 1 ? k ? 251 : 249.1 : 500.1) * K), tipo: 'frente', so: new RegExp(`^(PECA|LINGAS_${g.i}|CABO_${g.i})$`), foco: new RegExp(`^(PECA|LINGAS_${g.i})$`), margem: [.2, .06, .05, .06] }))]);
+      const ini = await Visor3d.traco(r, r.d, false, [...tres, ...r.guindastes.map((g, k) => ({ w: 1167, h: Math.round((n > 1 ? k ? 251 : 249.1 : 500.1) * K), tipo: g.pernas !== 1 && Calc.pegas(g, r.larg, r.comp).every(p => !p[0]) ? 'lado' : 'frente', so: new RegExp(`^(PECA|LINGAS_${g.i}|CABO_${g.i})$`), foco: new RegExp(`^(PECA|LINGAS_${g.i})$`), margem: [.2, .06, .05, .06] }))]);
       fotos = { s, ini: ini.slice(0, 3), amarra: ini.slice(3), fim: r.hdest > 0 || r.mapa.fim ? await Visor3d.traco(r, r.d, true, tres) : null, livre: await Visor3d.foto(r, r.d, 2100, 1190) };
     } catch (e) { console.error(e); fotos = null; }
     if (vista === 'iso') ver3d(tela); return fotos;
@@ -499,9 +516,11 @@
     if (movefoto && tela?.mapa.foto && !e.button && !e.target.dataset?.m && $('mapa')?.contains(e.target)) {
       const [x, y] = aqui(e); passo(); arr = { foto: 1, id: e.pointerId, dx: tela.mapa.foto.x - x, dy: tela.mapa.foto.y - y, andou: true }; $('cena').setPointerCapture(e.pointerId); e.preventDefault(); return;
     }
-    const k = e.target.dataset?.m; if (!k || e.button) return;
+    const k = e.target.dataset?.m; if (!k || e.button || arr) return;
+    // No toque, o primeiro toque seleciona e o segundo arrasta. Assim, rolar a página por cima do mapa não move nada.
+    if (e.pointerType === 'touch' && document.activeElement !== e.target) return;
     const o = Mapa.onde(D, k), [x, y] = aqui(e);
-    arr = { k, id: e.pointerId, dx: o.x - x, dy: o.y - y, x0: e.clientX, y0: e.clientY, andou: false };
+    arr = { k, id: e.pointerId, dx: o.x - x, dy: o.y - y, x0: e.clientX, y0: e.clientY, andou: false, toque: e.pointerType === 'touch', raios: tela.guindastes.map(g => g.rmax) };
     $('cena').setPointerCapture(e.pointerId); e.target.focus({ preventScroll: true }); e.preventDefault();
   });
   $('cena').addEventListener('pointermove', e => {
@@ -512,12 +531,13 @@
     levar(arr.k, lim(x + arr.dx, win.ox, win.LC), lim(y + arr.dy, win.oy, 420), true);
     arr.f ||= requestAnimationFrame(() => { if (arr) { arr.f = 0; atualizar(true); } });
   });
-  const largar = e => { if (!arr || e.pointerId !== arr.id) return; const a = arr; arr = null; if (a.andou) { cancelAnimationFrame(a.f); clearTimeout(timer); atualizar(); } };
+  const largar = e => { if (!arr || e.pointerId !== arr.id) return; const a = arr; arr = null; if (a.andou) { cancelAnimationFrame(a.f); clearTimeout(timer); atualizar(); if (a.toque) { const rs = tela.guindastes.map((g, i) => g.rmax !== a.raios[i] ? `${tela.dois ? `guindaste ${g.i}: ` : ''}raio ${f(a.raios[i])} para ${f(g.rmax)} m` : '').filter(Boolean).join('; '); aviso(`Movido no mapa${rs ? ': ' + rs : ''}.`, () => { if (feitos.length) { D = JSON.parse(feitos.pop()); montar(); } }); } } };
+  $('cena').addEventListener('click', e => { const k = e.target.dataset?.m; if (k && document.activeElement !== e.target) { e.target.focus({ preventScroll: true }); if (matchMedia('(pointer:coarse)').matches) aviso('Selecionado. Agora arraste para mover.'); } });
   $('cena').addEventListener('pointerup', largar); $('cena').addEventListener('pointercancel', largar);
   // Arrastar ou medir no mapa não pode selecionar o texto da página.
   $('cena').addEventListener('mousedown', e => { if ((medida || movefoto) && $('mapa')?.contains(e.target)) { e.preventDefault(); document.activeElement?.blur?.(); } });
   // Sem isto o celular rola a página em vez de arrastar.
-  $('cena').addEventListener('touchstart', e => { if (e.target.dataset?.m || medida || movefoto) e.preventDefault(); }, { passive: false });
+  $('cena').addEventListener('touchstart', e => { if (e.target.dataset?.m && document.activeElement === e.target || medida || movefoto) e.preventDefault(); }, { passive: false });
   $('cena').addEventListener('keydown', e => {
     const k = e.target.dataset?.m, v = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!k || !v) return;
     e.preventDefault(); if (!e.repeat) passo(); Mapa.fixar(D);
@@ -589,6 +609,10 @@
   const mudaObst = (i, o) => { const l = Mapa.obstaculos(D); if (o) Object.assign(l[i], o); else l.splice(i, 1); if (l.length) D.obst = JSON.stringify(l); else delete D.obst; };
   // Lugar vazio do mapa para nascer um obstáculo: perto do canto, dentro da vista.
   const canto = (n, tipo) => { const W = win.LC / win.e, H = 420 / win.e; return [W * (tipo === 'rede' ? .5 : .1 + .2 * (n % 5)) - win.ox / win.e, H * { rede: .04, caixa: .16, vala: .92 }[tipo] - win.oy / win.e].map(v => Math.round(v)); };
+  // Rolar a página com o dedo em cima de um controle deslizante não pode mudar o plano: o valor volta.
+  let toque = null;
+  $('mover').addEventListener('pointerdown', e => { toque = e.pointerType === 'touch' && e.target.type === 'range' ? { e: e.target, v: e.target.value, n: feitos.length } : null; });
+  $('mover').addEventListener('pointercancel', () => { const t = toque; toque = null; if (!t) return; t.e.value = t.v; girando = null; if (t.e.id === 'm_sim') { sim = +t.v; return atualizar(true); } if (feitos.length > t.n) { D = JSON.parse(feitos.pop()); atualizar(); } });
   $('mover').addEventListener('input', e => {
     if (e.target.id === 'm_sim') { sim = +e.target.value; return atualizar(true); }
     const ob = e.target.type === 'range' && e.target.dataset.ob;
@@ -614,7 +638,7 @@
       return jpeg(a, 1400, .6).then(({ url, p }) => { passo(); const w = win.LC / win.e, c = [(win.LC / 2 - win.ox) / win.e, (210 - win.oy) / win.e]; Object.assign(D, { foto: url, foto_p: String(+p.toFixed(5)), foto_w: Mapa.txt(Math.min(w, 420 / win.e / p)), foto_x: Mapa.txt(c[0]), foto_y: Mapa.txt(c[1]) }); medida = []; movefoto = false; atualizar(); aviso('Foto no mapa. Agora toque em dois pontos de distância conhecida para acertar a escala.'); }).catch(() => aviso('Não consegui ler essa imagem. Use JPEG ou PNG.'));
     }
     if (s.hg) { passo(); D[`g${s.hg}_hgancho`] = v; return atualizar(); }
-    if (s.lanca) { passo(); Mapa.mudar(D, +s.lanca, () => { D[`g${s.lanca}_lanca`] = v; }); e.target.blur(); atualizar(); }
+    if (s.lanca) { passo(); Mapa.mudar(D, +s.lanca, () => { D[`g${s.lanca}_lanca`] = v; }); const id = e.target.id; e.target.blur(); atualizar(); $(id)?.focus({ preventScroll: true }); }
   });
   $('mover').addEventListener('click', e => {
     const s = e.target.dataset;
@@ -649,24 +673,38 @@
     if ('alinha' in s) { passo(); Mapa.soltar(D); for (const g of [1, 2]) if (D[`g${g}_rmin`]) delete D[`g${g}_rmin`]; montar(); }
   });
 
-  const carregar = d => { medida = null; movefoto = false; feitos = []; sim = null; D = d; nomeando = null; manter = false; aba = 0; mapaJa = false; ultimoCampo = null; delete achados[1]; delete achados[2]; montar(); };
-  const confirmar = (t, fn) => { $('confmsg').textContent = t; $('conf').hidden = false; acao = fn; $('sim').focus(); };
+  const carregar = d => { medida = null; movefoto = false; feitos = []; sim = null; D = d; nomeando = null; edicao = null; manter = false; aba = 0; mapaJa = false; ultimoCampo = null; delete achados[1]; delete achados[2]; montar(); };
+  const confirmar = (t, fn) => { $('confmsg').textContent = t; $('conf').hidden = false; acao = fn; $('nao').focus(); };
   const trocar = (t, fn) => D.exemplo ? fn() : confirmar(t, fn);
+  // Trocou o plano da tela: dá para voltar atrás.
+  const trocou = (t, d) => { const antes = D; carregar(d); aviso(t, () => carregar(antes)); };
+  $('conf').addEventListener('keydown', e => { if (e.key === 'Escape') $('nao').click(); });
 
   $('form').addEventListener('submit', e => e.preventDefault());
   $('form').addEventListener('input', e => {
     const k = e.target.dataset.k; if (!k) return;
-    D[k] = e.target.value; clearTimeout(timer);
+    clearTimeout(timer); feitos = []; if (comVolta) aviso(''); // o Desfazer apagaria o que está sendo digitado
+    const p = /^g\d_/.test(k) ? k.slice(0, 3) : '', c = k.slice(3), equipAntes = { ...D };
+    if (p && ['lanca', 'rmax', 'contrapeso', 'bc', 'bl'].includes(c)) {
+      // Capacidade, ângulo, cabo e patola digitados valiam para o valor anterior. Cada tecla parte do plano de antes da edição.
+      if (edicao?.k !== k) edicao = { k, g: Object.fromEntries(Object.entries(D).filter(([x]) => x.startsWith(p))) };
+      for (const x in D) if (x.startsWith(p)) delete D[x]; Object.assign(D, edicao.g); const R = Calc.num(e.target.value, false);
+      if (c === 'rmax' && Mapa.ativo(D) && R > 0) Mapa.aoRaio(D, +k[1], R); else Mapa.mudar(D, +k[1], () => { D[k] = e.target.value; });
+    } else { edicao = null; D[k] = e.target.value; }
     if (k === 'solo') { delete D.solotipo; $('solotipo').value = ''; }
     if (k === 'solotipo') { const s = Calc.SOLOS.find(s => s[0] === D[k]); D.solo = s ? String(s[2]) : ''; $('solo').value = D.solo; }
-    // Altura do gancho e folga do braço foram lidas para o alcance anterior.
-    if (/_rmax$/.test(k) && !Mapa.ativo(D)) { delete D[k.slice(0, 3) + 'hgancho']; delete D[k.slice(0, 3) + 'bracook']; }
-    if (k.endsWith('_rmax') && Mapa.ativo(D)) Mapa.aoRaio(D, +k[1], Calc.num(D[k], false));
-    if (k.endsWith('_patola') || k.endsWith('_rmax') && !Mapa.ativo(D)) delete D[k.slice(0, 3) + 'patref']; if (k.endsWith('_tabela')) delete D[k.replace('tabela', 'tabcfg')];
-    if (k === 'qtd' || ['destino', 'nr18', 'rotina', 'outro', 'plataf'].includes(k) || k.endsWith('usaman') || k.endsWith('_equip')) { if (k === 'qtd') D.limite = D.qtd === '2' ? '75' : '80'; montar(); $(k).focus(); }
+    if (c === 'patola') { delete D[p + 'patref']; delete D[p + 'patapp']; } if (c === 'angulo') delete D[p + 'angapp']; if (c === 'bracook') delete D[p + 'bracfg'];
+    // Tabela digitada vale para a configuração que está na tela agora.
+    if (c === 'tabela') { D[p + 'tabcfg'] = Calc.config(D, p); delete D[p + 'nota']; }
+    // Telescópico e munck não têm nada em comum: começa o equipamento do zero.
+    if (c === 'equip') { for (const x of [...Cad.TIPOS.guindaste.campos, ...Cad.TIPOS.guindaste.limpa, 'sel_guindaste']) if (x !== 'equip' && !DONO.has(x)) delete D[p + x]; D[p + 'tabun'] = 'kg'; montar(); $(k).focus(); return aviso('Dados do equipamento anterior apagados: a tabela e os pesos não servem para o novo.', () => { D = equipAntes; montar(); }); }
+    if (k === 'qtd' || ['destino', 'saida', 'nr18', 'rotina', 'outro', 'plataf'].includes(k) || k.endsWith('usaman')) { if (k === 'qtd') { const [de, para] = D.qtd === '2' ? ['80', '75'] : ['75', '80']; if (!D.limite || D.limite === de) D.limite = para; } montar(); $(k).focus(); }
     else timer = setTimeout(() => atualizar(), 200);
   });
   $('form').addEventListener('input', e => { const k = e.target.dataset.ps; if (!k) return; if (/^\d$/.test(k)) PS.m[k] = e.target.value; else PS[k] = e.target.value; if (k === 'forma') { PS.m = ['', '', '']; montar(); $('d_peso').querySelector('select').focus(); } else mostrarPeso(); });
+  $('form').addEventListener('focusout', () => { edicao = null; });
+  // Configuração preenchida depois da tabela: completa o que faltava, sem mexer no que já estava.
+  $('form').addEventListener('change', e => { const m = /^(g\d_)(modelo|nominal|contrapeso|bc|bl)$/.exec(e.target.dataset.k || ''), c = m && D[m[1] + 'tabcfg']; if (!c) return; const novo = Calc.config(D, m[1]).split('|'), a = c.split('|'); while (a.length < 5) a.unshift(''); D[m[1] + 'tabcfg'] = a.map((v, i) => v && v !== 'null' ? v : novo[i]).join('|'); });
   $('form').addEventListener('change', async e => {
     if (e.target.dataset.manual && e.target.files[0]) { const k = e.target.dataset.manual; try { D[k] = (await jpeg(e.target.files[0], 1700, .65)).url; montar(); aviso('Foto da tabela anexada. Ela sai no fim do PDF.'); } catch { aviso('Não consegui ler essa imagem. Use JPEG ou PNG.'); } return; }
     if (e.target.dataset.cor && e.target.value) {
@@ -701,15 +739,15 @@
   addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => atualizar(), 200); });
   $('sim').onclick = () => { $('conf').hidden = true; acao(); };
   $('nao').onclick = () => { $('conf').hidden = true; };
-  $('novo').onclick = () => trocar('O plano que está na tela será trocado por um novo. Se precisar dele, cancele e clique em Salvar plano.', () => { aviso(''); carregar(planoNovo()); $('qtd').focus(); });
-  $('ex').onclick = () => trocar('O exemplo vai substituir o plano atual.', () => { aviso(''); carregar(doExemplo()); });
+  $('novo').onclick = () => trocar('O plano que está na tela será trocado por um novo. Se precisar dele, cancele e clique em Salvar plano.', () => { trocou('Plano novo.', planoNovo()); $('qtd').focus(); });
+  $('ex').onclick = () => trocar('O exemplo vai substituir o plano atual.', () => trocou('Exemplo aberto.', doExemplo()));
   $('abrir').onclick = () => $('arq').click();
   $('arq').onchange = async e => {
     const a = e.target.files[0]; e.target.value = ''; if (!a) return;
     let o = null, d = null; try { o = JSON.parse(await a.text()); d = aceita(o); } catch { }
-    if (o?.cadastroRig && Array.isArray(o.itens)) { const n = Cad.juntar(o); return aviso(n ? `Cadastro aberto: ${n} itens adicionados ou atualizados.` : 'Este cadastro não tem nada mais novo que o seu.'); }
+    if (o?.cadastroRig && Array.isArray(o.itens)) { const n = Cad.juntar(o); return aviso(n.cheio ? `Sem espaço: só ${n.novos + n.copias} itens entraram. Apague algo do cadastro e tente de novo.` : n.novos + n.copias ? `Cadastro aberto: ${n.novos + n.copias} itens adicionados.${n.copias ? ` ${n.copias} já existiam com outros dados e entraram como cópia, com "(importado)" no nome.` : ''}` : 'Este cadastro não tem nada que o seu já não tenha.'); }
     if (!d) return aviso('Esse arquivo não é um plano nem um cadastro desta ferramenta.');
-    trocar('O plano aberto vai substituir o atual.', () => { aviso('Plano aberto.'); carregar(d); });
+    trocar('O plano aberto vai substituir o atual.', () => trocou('Plano aberto. Valores fora do comum precisam ser conferidos de novo.', semOk(d)));
   };
   async function entregar(nome, blob) {
     if (window.claude?.use) {
@@ -717,27 +755,32 @@
       try { await downloads.save({ filename: nome, data: blob }); aviso('Arquivo enviado: ' + nome); } catch { aviso('O download não foi concluído. Tente de novo e confirme.'); }
       return;
     }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   }
   const nomeArq = () => 'plano-' + ((D.numero || 'rigging').normalize('NFD').replace(/[^\w-]+/g, '-') || 'rigging');
   $('salvar').onclick = () => entregar(nomeArq() + '.json', new Blob([JSON.stringify(D, null, 2)], { type: 'application/json' }));
   async function fazerPdf(bt, fim) {
-    clearTimeout(timer); atualizar(); bt.disabled = true; aviso('Gerando o PDF.');
+    clearTimeout(timer); atualizar(); bt.disabled = true; aviso('Gerando o PDF. Espere terminar para continuar editando.');
     try {
-      const im = await fazerFotos(); if (im) { folhas = gerar(D, tela, im); $('folhas').innerHTML = folhas.join(''); }
+      // Desenho, números e nome do arquivo saem do mesmo plano. Se mudou durante o desenho, refaz.
+      let s, im; for (let i = 0; i < 4; i++) { s = JSON.stringify(D); im = await fazerFotos(); if (s === JSON.stringify(D)) break; clearTimeout(timer); atualizar(); }
+      if (s !== JSON.stringify(D)) throw new Error('o plano mudou enquanto o PDF era feito. Espere e tente de novo.');
+      if (im) { folhas = gerar(D, tela, im); $('folhas').innerHTML = folhas.join(''); }
+      const paginas = folhas.slice(), nome = nomeArq();
       const doc = new jspdf.jsPDF({ orientation: 'landscape', unit: 'pt', format: [842, 595], compress: true });
       doc.setProperties({ title: 'Plano de movimentação de carga ' + (D.numero || '') });
-      for (const [i, s] of folhas.entries()) { if (i) doc.addPage([842, 595], 'landscape'); await svg2pdf.svg2pdf(new DOMParser().parseFromString(s, 'image/svg+xml').documentElement, doc, { x: 0, y: 0, width: 842, height: 595 }); }
-      await fim(doc.output('blob'));
+      for (const [i, s] of paginas.entries()) { if (i) doc.addPage([842, 595], 'landscape'); await svg2pdf.svg2pdf(new DOMParser().parseFromString(s, 'image/svg+xml').documentElement, doc, { x: 0, y: 0, width: 842, height: 595 }); }
+      await fim(doc.output('blob'), nome, s);
+      if (s !== JSON.stringify(D)) aviso('Este PDF tem os dados de quando você clicou. O plano mudou depois: gere outro.');
     } catch (e) { console.error(e); aviso('Não consegui gerar o PDF: ' + e.message); }
     bt.disabled = false;
   }
-  $('pdf').onclick = () => fazerPdf($('pdf'), b => entregar(nomeArq() + '.pdf', b));
+  $('pdf').onclick = () => fazerPdf($('pdf'), (b, nome) => entregar(nome + '.pdf', b));
   // Celular: manda o PDF direto para o WhatsApp ou e-mail. O navegador só abre a janela logo após um toque, daí o segundo botão.
   { let pronto = null; const podeArq = (() => { try { return !!navigator.canShare?.({ files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })] }); } catch { return false; } })();
     $('enviar').hidden = !podeArq || !!window.claude?.use;
-    const manda = async a => { try { await navigator.share({ files: [a], title: a.name }); pronto = null; $('enviar').textContent = 'Enviar PDF'; } catch (e) { if (e.name === 'AbortError') { pronto = null; $('enviar').textContent = 'Enviar PDF'; } else { pronto = { a, s: JSON.stringify(D) }; $('enviar').textContent = 'PDF pronto: enviar agora'; aviso('PDF pronto. Toque em Enviar agora.'); } } };
-    $('enviar').onclick = () => pronto && pronto.s === JSON.stringify(D) ? manda(pronto.a) : fazerPdf($('enviar'), b => manda(new File([b], nomeArq() + '.pdf', { type: 'application/pdf' }))); }
+    const manda = async (a, s) => { try { await navigator.share({ files: [a], title: a.name }); pronto = null; $('enviar').textContent = 'Enviar PDF'; } catch (e) { if (e.name === 'AbortError') { pronto = null; $('enviar').textContent = 'Enviar PDF'; } else { pronto = { a, s }; $('enviar').textContent = 'PDF pronto: enviar agora'; aviso('PDF pronto. Toque em Enviar agora.'); } } };
+    $('enviar').onclick = () => pronto && pronto.s === JSON.stringify(D) ? manda(pronto.a, pronto.s) : fazerPdf($('enviar'), (b, nome, s) => manda(new File([b], nome + '.pdf', { type: 'application/pdf' }), s)); }
   // Link com o plano dentro do próprio endereço, depois do #: nada passa por servidor.
   const naWeb = /^https?:$/.test(location.protocol) && !window.claude?.use && 'CompressionStream' in window;
   const passar = async (b, S) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new S('deflate-raw'))).arrayBuffer());
@@ -748,16 +791,23 @@
     try { await navigator.clipboard.writeText(u); aviso('Link copiado. Quem abrir vê e altera uma cópia do plano. Fotos e logotipo não vão no link.'); } catch { prompt('Copie o link do plano:', u); }
   };
   async function doLink() {
-    const p = location.hash.match(/^#p=([\w-]{10,60000})$/)?.[1]; if (!p || !naWeb) return;
+    if (!naWeb || !location.hash.startsWith('#p=')) return; const p = location.hash.match(/^#p=([\w-]+)/)?.[1] || ''; // o WhatsApp às vezes cola um ponto ou parêntese no fim
     history.replaceState(null, '', location.pathname + location.search);
     try {
       const b = Uint8Array.from(atob(p.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), d = aceita(JSON.parse(new TextDecoder().decode(await passar(b, DecompressionStream)))); if (!d) throw 0;
-      delete d.pid; trocar('O plano do link vai substituir o que está na tela.', () => { carregar(d); aviso('Plano do link aberto. As alterações ficam só neste aparelho.'); });
+      delete d.pid; semOk(d); trocar('O plano do link vai substituir o que está na tela.', () => trocou('Plano do link aberto. As alterações ficam só neste aparelho.', d));
     } catch { aviso('Este link de plano está incompleto. Peça para enviarem de novo.'); }
   }
   addEventListener('hashchange', doLink);
   // Funciona sem internet depois da primeira visita.
-  if (naWeb && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+  if (naWeb && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(g => {
+    // A versão nova só entra quando todas as abas fecham: nunca mistura contas de uma com a tela da outra.
+    const espera = () => { if (g.waiting && navigator.serviceWorker.controller) aviso('Há uma versão nova do app. Feche todas as abas dele e abra de novo.'); };
+    espera(); g.addEventListener('updatefound', () => g.installing?.addEventListener('statechange', espera));
+  }).catch(() => { });
+  // Pede ao navegador para não apagar os dados sozinho.
+  navigator.storage?.persist?.().catch?.(() => { });
+  new ResizeObserver(() => document.documentElement.style.setProperty('--ver', $('ver').offsetHeight + 'px')).observe($('ver'));
   if (window.claude?.use) claude.use('downloads').then(d => { downloads = d; }).catch(() => { });
   window.claude?.hot?.snapshot?.(() => ({ D }));
   Cad.iniciar(() => { if (D) barras(); }, o => aceita(o));

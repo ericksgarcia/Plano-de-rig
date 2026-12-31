@@ -14,9 +14,7 @@ test('vento em km/h e previsão a 10 m; sem altura da ponta fica pendente', () =
 });
 test('solo pelo tipo nunca aprova o plano sozinho', () => assert.equal(Calc.calcular({ ...ex, solotipo: 'areiac' }).veredito, 'atencao'));
 
-const munck = { exemplo: false, qtd: '1', peca: 'Transformador', forma: 'caixa', peso: '2000', origem: 'fabricante', margem: '5', comprimento: '1,8', largura: '1,2', altura: '1,6', pega: '1,5', sobe: '1,6', destino: 'carreta', hdest: '1,2', limite: '80', solo: '3', incl: '0', ventoprev: '4', rede: 'nao', nr18: 'nao',
-  g1_equip: 'munck', g1_modelo: 'Munck de teste 45 tm', g1_nominal: '18', g1_bc: '5', g1_bl: '5,7', g1_jib: '0', g1_tabela: '4 9000\n6 6000\n8 4500\n10 3600', g1_tabun: 'kg', g1_fonte: 'Teste', g1_vento: '10', g1_moitao: '40', g1_capmoitao: '10', g1_rmax: '7', g1_hgancho: '9', g1_bracook: 'sim',
-  g1_ltipo: 'Cinta', g1_pernas: '2', g1_lcomp: '2', g1_vao: '1', g1_lkgm: '1', g1_lcap: '4', g1_lang: '45', g1_usaman: 'nao', g1_outros: '0', g1_patola: '12000', g1_dqtd: '4', g1_dcomp: '100', g1_dlarg: '20' };
+const { munck } = require('./base.js');
 test('munck: usa a tabela por alcance, sem cabo nem moitão, e aprova quando tudo atende', () => {
   const r = Calc.calcular(munck), g = r.guindastes[0]; assert.equal(r.veredito, 'ok', JSON.stringify(r.checks.filter(c => c.status !== 'ok')));
   assert.equal(g.cmax, 4500); assert.equal(g.pesoCabo, 0); perto(g.total, 2100 + 40 + 4, .01); assert.ok(!ch(r, 'Cabo do guincho') && !ch(r, 'Coerência'));
@@ -42,8 +40,9 @@ test('munck: textos sem vazios e sem itens de guindaste', () => {
 test('NR-18: aponta cada item que falta e aceita o plano completo', () => {
   const d = { ...munck, nr18: 'sim' }; let r = Mapa.analisar(d); assert.equal(r.veredito, 'pendente');
   for (const i of ['a', 'b', 'c', 'd', 'e', 'i', 'j', '18.10.1.16', '18.10.1.19']) assert.ok(ch(r, 'NR-18, item ' + i), i);
-  Object.assign(d, { endereco: 'Rua A, 1', duracao: '1 dia', g1_prop: 'Loc', g1_propcnpj: '0', g1_propend: 'Rua B', g1_manut: 'Oficina', g1_ano: '2020', isola: 'Cones', plataf: 'nao', outro: 'nao', aprovador: 'Eng', crea: '1', art: '2', rotina: 'nao', pt: '9' }); Mapa.fixar(d);
+  Object.assign(d, { endereco: 'Rua A, 1', duracao: '1 dia', g1_prop: 'Loc', g1_propcnpj: '11.222.333/0001-81', g1_propend: 'Rua B', g1_manut: 'Oficina, 11.222.333/0001-81, Rua C', g1_ano: '2020', isola: 'Cones', plataf: 'nao', outro: 'nao', aprovador: 'Eng', crea: 'SP 123456', art: '20261234', interf: 'nao', desloca: 'nao', rotina: 'nao', pt: '9' }); Mapa.fixar(d);
   r = Mapa.analisar(d); assert.equal(r.veredito, 'ok', JSON.stringify(r.checks.filter(c => c.status !== 'ok')));
+  for (const [k, v] of [['crea', 'pendente'], ['art', 'x'], ['g1_propcnpj', '123'], ['g1_manut', 'Oficina'], ['g1_ano', '20'], ['isola', 'não tem'], ['pt', '-'], ['interf', ''], ['desloca', 'sim'], ['nr18', '']]) assert.equal(Mapa.analisar({ ...d, [k]: v }).veredito, 'pendente', k);
   d.outro = 'sim'; assert.equal(Mapa.analisar(d).veredito, 'pendente'); assert.equal(Mapa.analisar({ ...munck }).checks.some(c => /NR-18/.test(c.nome)), false);
   assert.equal(Nr18.itens(d, Mapa.analisar(d)).filter(x => /^[a-j]$/.test(x.item)).length, 11);
 });
@@ -55,4 +54,3 @@ test('peso pela forma', () => {
   perto(Sug.peso('bloco', [2, 1, 25], 'aco'), 392.5, .01); perto(Sug.peso('cilindro', [3, 200], 'aco'), 739.8, .1); perto(Sug.peso('tubo', [6, 219.1, 8.18], 'aco', 2), 2 * 255.4, .5); // tubo de 8" sch 40: 42,55 kg/m
   assert.equal(Sug.peso('perfil', [12, 46.1]), 553.2); assert.equal(Sug.peso('tubo', [6, 100, 60], 'aco'), null); assert.equal(Sug.peso('bloco', [2, null, 25], 'aco'), null);
 });
-module.exports = { munck };

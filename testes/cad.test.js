@@ -18,7 +18,7 @@ test('guindaste CAD sai com as medidas do manual em todos os modelos', () => {
   }
 });
 test('duas máquinas, munck e DXF com peças CAD', () => {
-  const s = fs.readFileSync(path.join(__dirname, 'novo.test.js'), 'utf8'), munck = eval('(' + s.match(/const munck = (\{[\s\S]*?\});\n/)[1] + ')');
+  const { munck } = require('./base.js');
   for (const d of [{ ...ex }, munck]) { const r = Mapa.analisar(d), mod = M3.montar(r, { d }), t = M3.dxf(mod), l = t.trimEnd().split('\r\n'); assert.ok(mod.usados.length); assert.equal(l.length % 2, 0); assert.ok(!/NaN|undefined|Infinity/.test(t)); assert.equal(l.at(-1), 'EOF'); for (let i = 0; i < l.length; i += 2) assert.match(l[i], /^\d+$/); }
 });
 test('genérica: chassi alcança as patolas informadas', () => {

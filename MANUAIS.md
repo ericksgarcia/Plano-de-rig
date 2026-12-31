@@ -57,7 +57,7 @@ Dessas frotas, ainda faltam:
 Cuidados:
 
 - No STC800T5, a base de 7,7 x 6,3 m não está no manual: veio de um plano já feito e precisa ser medida.
-- STC600S, STC75, QY60K e QY70K: em 360° só com a quinta patola estendida. QY30V: só lateral e traseira.
+- STC800T5, STC600S, STC75, QY60K e QY70K: em 360° só com a quinta patola estendida. QY30V: só lateral e traseira.
 - LTM 1220-5.2 com 74 t: há duas edições com valores diferentes. A biblioteca usa o menor.
 
 ## Documentos

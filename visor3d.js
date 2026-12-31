@@ -6,7 +6,10 @@
     if (raiz.THREE) return ok(raiz.THREE);
     const s = document.createElement('script'); s.src = 'lib/three.min.js'; s.onload = () => ok(raiz.THREE); s.onerror = () => { pedido = null; ruim(new Error('Não consegui carregar o visor 3D.')); }; document.head.append(s);
   });
+  // O navegador pode desligar o 3D quando falta memória. Melhor recriar, ou avisar, do que imprimir um desenho vazio.
+  const caiu = () => rend?.getContext().isContextLost(), firme = () => { if (caiu()) throw new Error('O navegador desligou o 3D.'); };
   async function preparar() {
+    if (caiu()) { if (cena) { limpar(cena); cena = null; } tela.remove(); rend.dispose(); rend = null; ultimo = null; }
     if (rend) { await raiz.Encaixe.carregar(); return; } [T] = await Promise.all([carregar(), raiz.Encaixe.carregar()]); if (rend) return;
     const c = document.createElement('canvas'); c.tabIndex = 0; c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Modelo 3D do içamento. Arraste para girar; setas do teclado também giram, mais e menos aproximam.');
     rend = new T.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: true }); rend.shadowMap.enabled = true; rend.shadowMap.type = T.PCFSoftShadowMap; rend.toneMapping = T.LinearToneMapping; tela = c; comandos(c); reflexo();
@@ -25,7 +28,7 @@
     q.fillStyle = '#fff'; q.fillRect(0, 0, l, 72); q.strokeStyle = '#111'; q.lineWidth = 4; q.strokeRect(2, 2, l - 4, 68); q.fillStyle = '#111'; q.textBaseline = 'middle'; q.fillText(texto, 20, 38);
     const s = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthTest: false })); s.scale.set(l / 72 * k, k, 1); s.position.set(x, y, z); s.renderOrder = 9; return s;
   }
-  function limpar(o) { o.traverse(m => { m.geometry?.dispose(); for (const x of [m.material].flat()) { x?.map?.dispose(); x?.dispose(); } }); }
+  function limpar(o) { o.traverse(m => { if (m.isLight) m.dispose?.(); m.geometry?.dispose(); for (const x of [m.material].flat()) { x?.map?.dispose(); x?.dispose(); } }); }
   // Monta a cena a partir dos sólidos. Junta as peças de mesma cor para desenhar rápido.
   function montarCena(mod, r) {
     if (cena) limpar(cena); cena = new T.Scene(); cena.background = new T.Color('#eef0ef'); grupo = new T.Group(); cena.add(grupo);
@@ -98,7 +101,7 @@
   async function foto(r, d, w, h, tipo = 'livre', final) {
     await preparar(); const antes = { ...cam, alvo: cam.alvo.slice() }, mod = raiz.Modelo3d.montar(r, { d, final }); montarCena(mod, r); cena.background = new T.Color('#ffffff');
     const ft = r.mapa.foto; if (ft) await new Promise(ok => { const i = new Image(); i.onload = i.onerror = () => setTimeout(ok, 30); i.src = ft.href; });
-    apontar(tipo, r, mod, w, h); rend.setPixelRatio(1); rend.setSize(w, h, false); rend.render(cena, camera(w, h)); const u = tela.toDataURL('image/jpeg', .88); Object.assign(cam, antes); return u;
+    apontar(tipo, r, mod, w, h); rend.setPixelRatio(1); rend.setSize(w, h, false); rend.render(cena, camera(w, h)); const u = tela.toDataURL('image/jpeg', .88); Object.assign(cam, antes); firme(); return u;
   }
   // Desenho em traço, como no CAD: só linhas visíveis, caminhão em amarelo e o resto em preto. Vista paralela, sem perspectiva.
   // vistas: [{ w, h, tipo, so, margem }]. Devolve a imagem de cada uma e a posição das cotas nela, de 0 a 1.
@@ -114,12 +117,12 @@
     for (const g of grupos.values()) { g.tri = junta(g.v); g.fio = junta(g.e); }
     const ant = { tm: rend.toneMapping, pr: rend.getPixelRatio() }; rend.toneMapping = T.NoToneMapping; rend.setPixelRatio(1);
     try { for (const V of vistas) {
-      const usa = [...grupos.values()].filter(g => !V.so || V.so.test(g.camada)), az = { cima: -Math.PI / 2, corte: linha - Math.PI / 2, iso: linha - Math.PI / 2 - .62, frente: mod.pecaA * -1 - Math.PI / 2 }[V.tipo], el = { cima: Math.PI / 2 - 1e-6, corte: 0, iso: .56, frente: 0 }[V.tipo];
+      const usa = [...grupos.values()].filter(g => !V.so || V.so.test(g.camada)), az = { cima: -Math.PI / 2, corte: linha - Math.PI / 2, iso: linha - Math.PI / 2 - .62, frente: mod.pecaA * -1 - Math.PI / 2, lado: mod.pecaA * -1 }[V.tipo], el = { cima: Math.PI / 2 - 1e-6, corte: 0, iso: .56, frente: 0, lado: 0 }[V.tipo];
       const c = new T.OrthographicCamera(-1, 1, 1, -1, 1, 1000), dir = [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)], ct = mod.caixa[0].map((v, i) => (v + mod.caixa[1][i]) / 2); c.up.set(0, V.tipo === 'cima' ? 1 : 0, V.tipo === 'cima' ? 0 : 1); c.position.set(...ct.map((v, i) => v + dir[i] * 400)); c.lookAt(...ct); c.updateMatrixWorld();
       let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; const iv = c.matrixWorldInverse, mede = (x, y, z) => { q3.set(x, y, z).applyMatrix4(iv); x0 = Math.min(x0, q3.x); x1 = Math.max(x1, q3.x); y0 = Math.min(y0, q3.y); y1 = Math.max(y1, q3.y); z0 = Math.min(z0, -q3.z); z1 = Math.max(z1, -q3.z); };
       for (const g of usa) if (!V.foco || V.foco.test(g.camada)) for (let i = 0; i < g.tri.length; i += 3) mede(g.tri[i], g.tri[i + 1], g.tri[i + 2]);
       const [mt, md, mb, me] = V.margem || [.05, .05, .05, .05], W = V.w, H = V.h, e = Math.max((x1 - x0) / (W * (1 - me - md)), (y1 - y0) / (H * (1 - mt - mb)));
-      const lx = (x0 + x1) / 2 - e * W * (1 + me - md) / 2, by = (y0 + y1) / 2 - e * H * (1 + mb - mt) / 2; Object.assign(c, { left: lx, right: lx + e * W, bottom: by, top: by + e * H, near: Math.max(.1, z0 - 60), far: z1 + 60 }); c.updateProjectionMatrix(); rend.setSize(W, H, false);
+      const lx = (x0 + x1) / 2 - e * W * (1 + me - md) / 2, by = (y0 + y1) / 2 - e * H * (1 + mb - mt) / 2; Object.assign(c, { left: lx, right: lx + e * W, bottom: by, top: by + e * H, near: Math.max(.1, z0 - 60), far: z1 + 60 }); c.updateProjectionMatrix(); rend.setPixelRatio(1); rend.setSize(W, H, false);
       const cen = new T.Scene(), geos = usa.map(g => { const b = new T.BufferGeometry(); b.setAttribute('position', new T.BufferAttribute(g.tri, 3)); const l = new T.BufferGeometry(); l.setAttribute('position', new T.BufferAttribute(g.fio, 3)); return { g, b, l }; }), fundo = new T.Color('#ffffff'), alvo = new T.WebGLRenderTarget(W, H), px = new Uint8Array(W * H * 4), id = new Uint8Array(W * H * 4);
       const passe = mat => { cen.clear(); for (const o of geos) { const m = new T.Mesh(o.b, mat(o.g)); m.frustumCulled = false; cen.add(m); } };
       // Profundidade e dono de cada ponto: daí saem os contornos das partes curvas.
@@ -133,7 +136,7 @@
       cx.putImageData(im, 0, 0); const pr = p => { if (!p) return null; q3.set(...p).project(c); return [(q3.x + 1) / 2, (1 - q3.y) / 2]; };
       sai.push({ u: cv.toDataURL('image/png'), m: 1 / e / W, asp: W / H, k: K.map(o => ({ pino: pr(o.pino), ponta: pr(o.ponta), giro: pr(o.giro), gancho: pr(o.gancho), pega: pr(o.pega), pega2: pr(o.pega2), raio: o.raio })) });
       geos.forEach(o => { o.b.dispose(); o.l.dispose(); }); alvo.dispose(); [dep, ma, mp, branco, preto, la, lp].forEach(x => x.dispose());
-      await new Promise(ok => setTimeout(ok));
+      firme(); await new Promise(ok => setTimeout(ok));
     } } finally { rend.setRenderTarget(null); rend.toneMapping = ant.tm; rend.setPixelRatio(ant.pr); }
     return sai;
   }

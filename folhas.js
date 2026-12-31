@@ -1,17 +1,19 @@
 // Folhas A4 paisagem (842 x 595 pt) em SVG: servem para a prévia e para o PDF.
 (function (raiz) {
-  const { f, rad, PE_LANCA } = raiz.Calc, D3 = raiz.Desenhos, Campo = raiz.Campo, Nr18 = raiz.Nr18;
+  const { f, rad } = raiz.Calc, D3 = raiz.Desenhos, Campo = raiz.Campo, Nr18 = raiz.Nr18;
   const { T, L, R, C, limpa, esc, AM, CZ, pronto, corte, topo, iso, alcance } = D3;
   const cabe = (s, w, t) => { s = limpa(s); const m = Math.floor(w / (t * .53)); return s.length > m ? s.slice(0, Math.max(1, m - 3)) + '...' : s; };
   function quebra(s, w, t) {
     const m = Math.floor(w / (t * .5)), out = [];
     for (const par of String(s).split('\n')) {
       let l = '';
-      for (const p of par.split(' ')) { if ((l + ' ' + p).length > m && l) { out.push(l); l = p; } else l = l ? l + ' ' + p : p; }
+      for (const p of par.split(' ').flatMap(p => p.length > m ? p.match(new RegExp(`.{1,${Math.max(1, m)}}`, 'gu')) : [p])) { if ((l + ' ' + p).length > m && l) { out.push(l); l = p; } else l = l ? l + ' ' + p : p; }
       out.push(l);
     }
     return out;
   }
+  // Texto digitado: troca os símbolos linha por linha e mantém as quebras.
+  const linhas = s => String(s || '').split(/\r?\n/).map(limpa).join('\n');
   function linga(g, d, X, Y, W, H) {
     if (g.beta == null || !g.pernas) return T(X + W / 2, Y + H / 2, 'Informe a linga para desenhar a amarração', { a: 'middle', c: '#666' });
     const p = 'g' + g.i + '_', cx = X + W * .36, y0 = Y + 34, y1 = Y + H - 62, v = Math.min(W * .28, Math.max(g.pernas > 1 ? 9 : 0, (y1 - y0) * Math.tan(rad(g.beta))));
@@ -110,7 +112,7 @@
   }
   // Carimbo: rodapé direito de todas as folhas.
   function carimbo(d, r, i, n, x = PM) {
-    const c = String(d.contato || ''), partes = c.split(/\n|\s[|;]\s|;\s|\s(?=(?:Tel|Fone|Cel|WhatsApp)\b)/i).flatMap(q => q.split(/\s+(?=\S+@\S+)|(?<=@\S+)\s+/)).map(q => q.trim()).filter(Boolean), web = partes.filter(q => /@|www\.|https?:/.test(q)), resto = partes.filter(q => !web.includes(q));
+    const c = String(d.contato || ''), partes = c.split(/\n|\s[|;]\s|;\s|\s(?=(?:Tel|Fone|Cel|WhatsApp)\b)/i).flatMap(q => q.replace(/(\S+@\S+)\s+/g, '$1\n').split(/\n|\s+(?=\S+@\S+)/)).map(q => q.trim()).filter(Boolean), web = partes.filter(q => /@|www\.|https?:/.test(q)), resto = partes.filter(q => !web.includes(q));
     const x1 = x + (828 - x) * .39, x2 = 700, x3 = 762, w = 828 - x; let s = R(x, PB, w, 16.2) + R(x, 564.8, w, 16.2);
     const par = (a, b, t, v) => { const q = t.length * 4.35 + 6; return T(a + 2, 559.4, t, { t: 7 }) + enc(a + q, 559.4, v, b - a - q - 2, 6.2); };
     s += L(x1, PB, x1, 564.8) + L(x2, PB, x2, 564.8) + L(x3, PB, x3, 564.8) + par(x, x1, 'NÚMERO PLANO:', d.numero || '-') + par(x1, x2, 'PESO DA PEÇA:', d.peso ? f(r.peso / 1000, 2) + ' t' : '-') + par(x2, x3, 'REVISÃO:', String(d.revisao || '0').padStart(2, '0')) + par(x3, 828, 'FOLHA Nº:', `${String(i + 1).padStart(2, '0')}/${String(n).padStart(2, '0')}`);
@@ -136,7 +138,7 @@
       ...(g.munck ? [] : [['Número de roldanas', v('roldanas'), ''], ['Capacidade por perna de cabo', v('capperna'), 'KG'], ['Nº de passadas de cabo', v('passadas'), ''], ['Ângulo da lança', est(f(g.angulo), g.anguloEst), 'GRAUS']]), ['Fonte da tabela de carga', v('fonte')]], e);
     const t2 = quadro(PX, t1.y, xd - PX, '2- Condições operacionais', [
       ['Raio máximo de trabalho', f(g.rmax), 'METROS'], ['Raio mínimo de trabalho', f(g.rmin), 'METROS'], ['Capacidade de içamento no raio máximo', f(g.cmax, 0), 'KG'], ['Capacidade de içamento no raio mínimo', f(g.cmin, 0), 'KG'],
-      ['Peso a ser movimentado', f(g.total, 1), 'KG'], ['', g.total == null ? '' : f(g.total / 1000, 1), 'TONELADAS'], ['Taxa de utilização', f(g.pior), '%', g.pior > r.limite ? ruim : null], ['Limite de utilização adotado', f(r.limite), '%'], ['Folga até a capacidade', f(g.folga), '%'],
+      ['Peso a ser movimentado', f(Campo.noTeste(g), 1), 'KG'], ['', g.total == null ? '' : f(Campo.noTeste(g) / 1000, 1), 'TONELADAS'], ['Taxa de utilização' + (g.jib > 0 ? ' (com desconto do jib)' : ''), f(g.pior), '%', g.pior > r.limite ? ruim : null], ['Limite de utilização adotado', f(r.limite), '%'], ['Folga até a capacidade', f(g.folga), '%'],
       ['Velocidade admissível do vento', f(g.vlim), 'M/S'], ['Vento previsto', f(g.vprev), 'M/S', g.vprev > g.vlim ? ruim : null]], e);
     const t3 = quadro(PX, t2.y, xd - PX, '3- Acessórios de içamento', [
       ['Fornecimento', v('lforn') || d.empresa], [v('ltipo') || 'Linga', v('lcomp') ? `${v('ldesc') ? v('ldesc') + ' x ' : ''}${v('lcomp')} m` : v('ldesc')], ['Quantidade', v('pernas') ? `1 conjunto de ${v('pernas')} perna${v('pernas') === '1' ? '' : 's'}` : '', ''], ['Modelo de amarração', v('lang') ? `DIRETO ATÉ ${v('lang')}º` : ''],
@@ -148,6 +150,7 @@
     // Situação do plano: nunca some, mesmo quando sobra pouco espaço.
     s += R(xd, y, wd, 12) + Tc(xd, wd, y + 9, (g.munck ? '5' : '6') + '- SITUAÇÃO DO PLANO', 8.4); y += 12;
     for (const l of quebra(msg, wd - 16, 8.5)) { y += 11.5; s += T(xd + 8, y, l, { b: 1, t: 8.5, c: cor }); }
+    if (r.critico) for (const l of quebra('IÇAMENTO CRÍTICO: ' + r.critico + '.', wd - 16, 7.5)) { y += 10; s += T(xd + 8, y, l, { b: 1, t: 7.5 }); }
     y += 3; const ruins = ['falha', 'pendente', 'atencao'].flatMap(q => r.checks.filter(o => o.status === q && (!o.g || o.g === g.i || !k))), cabem = Math.max(1, Math.floor((fim - y - 16) / 10));
     ruins.slice(0, ruins.length > cabem ? cabem - 1 : cabem).forEach(o => { y += 10; s += T(xd + 8, y, cabe(`${NOME[o.status]}: ${o.nome}${o.g && r.dois ? ` (guindaste ${o.g})` : ''}`, wd - 16, 7), { t: 7, c: COR[o.status] }); });
     if (ruins.length > cabem) { y += 10; s += T(xd + 8, y, `e mais ${ruins.length - cabem + 1}, na folha de verificações`, { t: 7 }); }
@@ -180,7 +183,7 @@
     const YC = 314, WE = PM - PX, WD = 828 - PM; let s = ''; const div = L(PM, 14, PM, PF) + L(PX, YC, PM, YC);
     // Rótulo com fundo branco, para nenhuma linha passar por cima do texto.
     const rot = (x, y, t, o = {}) => { const q = o.t || 7, w = limpa(t).length * q * .6 + 3; return R(o.a ? x - w / 2 : x - 1, y - q + .8, w, q + 1.4, { f: '#fff', w: 0 }) + T(x, y, t, { t: 7, ...o }); };
-    const m = r.mapa, base = final ? r.hdest || r.sobe : r.sobe, tit = (x, y, t) => T(x, y, t, { t: 7 }), leg = (x, y, t) => T(x, y, t, { t: 5.3, c: '#555' });
+    const m = r.mapa, base = final ? r.hdest ?? 0 : r.sobe, tit = (x, y, t) => T(x, y, t, { t: 7 }), leg = (x, y, t) => T(x, y, t, { t: 5.3, c: '#555' });
     if (im) {
       const [vt, vc, vi] = im, lug = (X, Y, W, H) => q => [X + q[0] * W, Y + q[1] * H], pt = lug(PX, PY, WE, YC - PY), pc = lug(PX, YC, WE, PF - YC), pi = lug(PM, 14, WD, PB - 14), esc1 = vt.m * WE;
       s += imagem(vt.u, PX + .5, PY + .5, WE - 1, YC - PY - 1) + imagem(vc.u, PX + .5, YC + .5, WE - 1, PF - YC - 1) + imagem(vi.u, PM + .5, 14.5, WD - 1, PB - 15);
@@ -194,13 +197,13 @@
         if (a != null) { const X = gx + q * Math.cos(a), Y = gy + q * Math.sin(a); s += L(gx, gy, X, Y, { w: .5 }) + ponta(X, Y, a) + gira(gx + q * .72 * Math.cos(a), gy + q * .72 * Math.sin(a), 'R' + f(g.rmax), a); }
         const h = Math.max(g.bl, 4) / 2 * esc1 + 16, cima = r.dois && gy < Math.min(...Ks.filter(o => o.g !== g).map(o => pt(o.t.giro)[1])), y = cima ? (gy - h + 6 > PY + 18 ? gy - h + 6 : gy + h) : (gy + h < YC - 6 ? gy + h : gy - h + 6); s += rot(Math.max(PX + 34, Math.min(PM - 34, gx)), y, GN(r, g), { a: 'middle', t: 7 });
       }
-      for (const o of m.obst || []) { const [x, y] = naFolha(o.x, o.y); if (dentro(x, y, 20)) s += rot(x, y + 2.5, cabe(MA(o.nome || o.rot || ''), 90, 6), { a: 'middle', t: 6 }); }
+      const nomes = []; for (const o of m.obst || []) { let [x, y] = naFolha(o.x, o.y); while (nomes.some(q => Math.abs(q[0] - x) < 60 && Math.abs(q[1] - y) < 8)) y += 8.2; nomes.push([x, y]); if (dentro(x, y, 20)) s += rot(x, y + 2.5, cabe(MA(o.nome || o.rot || ''), 90, 6), { a: 'middle', t: 6 }); }
       if (m.fim && !final && m.poses?.length > 1) { const q = m.poses.map(o => naFolha(...m.gancho(o, 0))); s += `<polyline points="${q.map(o => o.map(z => z.toFixed(1)).join()).join(' ')}" fill="none" stroke="#1f6feb" stroke-width=".9" stroke-dasharray="1.5 2"/>`; }
       Ks.forEach(({ g, c }, k) => {
         const B = pc(c.ponta), lado = r.dois ? (pc(c.giro)[0] < pc(vc.k[1 - k].giro)[0] ? -1 : 1) : B[0] > pc(c.giro)[0] ? -1 : 1;
         s += T(Math.max(PX + 36, Math.min(PM - 36, B[0] + lado * 62)), Math.max(YC + 30, B[1] - 2), GN(r, g), { a: 'middle', t: 7 });
         if (c.pino) { const A = pc(c.pino), ab = Math.atan2(B[1] - A[1], B[0] - A[0]), dir = Math.cos(ab) >= 0; s += cotar(A, B, dir ? -20 : 20, f(g.lanca, 2) + ' m');
-          const q = 40, a0 = dir ? 0 : Math.PI, a1 = dir ? ab : ab < 0 ? ab + 2 * Math.PI : ab, md = (a0 + a1) / 2; s += L(...A, A[0] + (dir ? 1 : -1) * (q + 5), A[1], { w: .4 }) + arco(...A, q, a0, a1) + T(A[0] + (q + 13) * Math.cos(md), A[1] + (q + 13) * Math.sin(md) + 2, f(g.angulo) + '°', { a: 'middle', t: 7 }); }
+          const q = 40, a0 = dir ? 0 : Math.PI, a1 = dir ? ab : ab < 0 ? ab + 2 * Math.PI : ab, md = (a0 + a1) / 2; s += L(...A, A[0] + (dir ? 1 : -1) * (q + 5), A[1], { w: .4 }) + arco(...A, q, a0, a1) + T(A[0] + (q + 13) * Math.cos(md), A[1] + (q + 13) * Math.sin(md) + 2, `${f(g.angulo)}° a ${f(g.rmax)} m`, { a: 'middle', t: 7 }); }
       });
       Ks.forEach(({ g }, k) => { const [x, y] = pi(vi.k[k].ponta); s += rot(Math.max(PM + 36, Math.min(790, x)), Math.max(40, y - 12), GN(r, g), { a: 'middle', t: 7 }); });
       s += R(PM + 1, PB - 12, WD - 2, 11, { f: '#fff', w: 0 }) + leg(PM + 5, PB - 5, 'Linha preta no piso: raio máximo. Tracejado vermelho: área a isolar. Máquinas em escala, de modelo semelhante; valem as cotas escritas.');
@@ -238,9 +241,9 @@
         'É expressamente proibida a utilização de cordas, pedaços de correias transportadoras, cabos de aço presos com clipes ou com pernas danificadas, manilhas trincadas ou travadas com parafusos, cintas rasgadas e correntes trincadas ou sem identificação de capacidade como acessórios de içamento.', 'É proibido o patolamento do guindaste sem pranchas, dormentes ou chapas de patolamento.', 'Antes da operação, conferir no local a área, o solo, o peso da peça e o equipamento com este plano.',
         `Este plano foi elaborado para os equipamentos nele descritos e não pode ser usado por outras empresas sem autorização de ${emp}.`, 'Validade de 12 meses a partir da data de emissão. Passados 30 dias da emissão, o supervisor deverá fazer nova visita para validar se houve alterações no cenário, na peça, no equipamento ou no material de içamento.']]]);
     s += T(PX + 44, Math.min(y + 10, 572), 'Data: ______________        Ass.: _________________________', { t: 7.6 });
-    col(PM, 828 - PM, 74, [[3, 'RESPONSABILIDADES', [`Os acessórios de içamento e a amarração da carga são de responsabilidade de ${emp}, salvo acordo por escrito.`, 'É de responsabilidade do cliente informar a disposição dos pontos de içamento e do centro de gravidade da peça a ser içada.', 'Antes do içamento, confirmar que os pontos de içamento e o centro de gravidade estão em conformidade com o projeto da peça.',
+    col(PM, 828 - PM, 74, [[3, 'RESPONSABILIDADES', [`Os acessórios de içamento e a amarração da carga são de responsabilidade de ${MA([...new Set(r.guindastes.map(g => d[`g${g.i}_lforn`] || d.empresa || 'empresa responsável'))].join(' e ')).replace(/\.$/, '')}, salvo acordo por escrito.`, 'É de responsabilidade do cliente informar a disposição dos pontos de içamento e do centro de gravidade da peça a ser içada.', 'Antes do içamento, confirmar que os pontos de içamento e o centro de gravidade estão em conformidade com o projeto da peça.',
       `Qualquer alteração física da área, do peso da peça ou do material de içamento deverá ser comunicada a ${emp} para revisão deste plano. A falta de comunicação anula este documento e traz riscos à atividade.`]]]);
-    s += L(PM, 280.7, 828, 280.7) + Tc(PM, 828 - PM, 291.5, 'OBSERVAÇÕES', 8.4) + L(PM, 296, 828, 296) + L(PM, 417, 828, 417); const o = d.obs ? quebra(limpa(d.obs), 372, 7.6) : [], c = 9; (o.length > c ? [...o.slice(0, c - 1), 'Continua na folha Condições gerais.'] : o).forEach((l, i) => s += T(PM + 8, 309 + i * 12, l, { t: 7.6 }));
+    s += L(PM, 280.7, 828, 280.7) + Tc(PM, 828 - PM, 291.5, 'OBSERVAÇÕES', 8.4) + L(PM, 296, 828, 296) + L(PM, 417, 828, 417); const o = d.obs ? quebra(linhas(d.obs), 372, 7.6) : [], c = 9; (o.length > c ? [...o.slice(0, c - 1), 'Continua na folha Condições gerais.'] : o).forEach((l, i) => s += T(PM + 8, 309 + i * 12, l, { t: 7.6 }));
     s += T(PM + 24, 440, 'Cientes das informações:', { t: 8 }) + T(557, 451, `${cabe(cli, 130, 8)}:`, { t: 8, a: 'end' }) + L(582, 452, 811, 452) + T(555, 471, 'MATRÍCULA:', { t: 8 }) + L(607, 472, 683, 472) + T(687, 471, 'ASS.:', { t: 8 }) + L(709, 472, 811, 472) + L(550, 503, 635, 503) + T(642, 502, 'DE', { t: 8 }) + L(660, 503, 719, 503) + T(729, 502, 'DE', { t: 8 }) + L(744, 503, 773, 503);
     return s;
   }
@@ -266,22 +269,23 @@
           ['Peso da peça', k1(r.peso), 'kg'], ['Margem sobre o peso', k1(r.margem), '%'], ['Parcela da peça neste guindaste', g.fr == null ? '-' : f(g.fr * 100, 2), '%'], ['A. Carga da peça', k1(g.carga), 'kg'],
           [g.munck ? 'B. Gancho' : 'B. Moitão', k1(g.moitao), 'kg'], ['C. Lingas (pernas x m x kg/m)', f(g.pesoLinga, 2), 'kg'], ['D. Manilhas, balancim e outros', k1(g.outros), 'kg'], ['E. Cabo (passadas x m x kg/m)', f(g.pesoCabo, 2), 'kg'], ['F. Desconto por jib', k1(g.jib), 'kg'],
           ['Carga total (A+B+C+D+E+F)', k1(g.total), 'kg'], ['Utilização no raio máximo', k1(g.util), '%'], ['Utilização no raio mínimo', k1(g.utilMin), '%'], ['Ângulo da linga com a vertical', k1(g.beta), 'graus'],
-          ['Tração por perna: A / (n x cos)', f(g.tracao, 0), 'kg'], [g.munck ? 'Altura máxima do gancho, do manual' : 'Altura estimada da ponta da lança', k1(g.munck ? g.hgancho : g.ponta), 'm'], ['Altura necessária do gancho', k1(g.gancho), 'm'], ['Pressão: carga da patola / área', f(g.pressao, 2), 'kg/cm²'], ['Vento: fabricante x fator de área', `${d['g' + g.i + '_vento'] || '-'} x ${f(r.fvento, 2)} = ${f(g.vlim)}`, 'm/s']]).s; });
+          ['Tração por perna: (A + D) / (n x cos)', f(g.tracao, 0), 'kg'], [g.munck ? 'Altura máxima do gancho, do manual' : 'Altura estimada da ponta da lança', k1(g.munck ? g.hgancho : g.ponta), 'm'], ['Altura necessária do gancho', k1(g.gancho), 'm'], ['Pressão: carga da patola / área', f(g.pressao, 2), 'kg/cm²'], ['Vento: fabricante x fator de área', `${d['g' + g.i + '_vento'] || '-'} x ${f(r.fvento, 2)} = ${f(g.vlim)}`, 'm/s']]).s; });
       const y = Y + 272; s += T(X, y, 'Hipóteses adotadas', { b: 1, t: 9 });
       ['A capacidade vem da tabela de carga do fabricante, para a configuração exata de lança, contrapeso, base de apoio e quadrante. Esta ferramenta não a calcula.',
         r.dois ? `Dois guindastes: carga dividida pela posição do centro de gravidade (${d.d1 || '-'} m e ${d.d2 || '-'} m), peça nivelada, cabos verticais e movimentos sincronizados.` : 'Gancho na vertical do centro de gravidade, peça nivelada e cabo vertical.',
-        'Lingas de 3 ou 4 pernas: só 2 pernas contam na tração por perna, por tratar a peça como rígida.',
-        'Pé da lança a 2,5 m do piso; 2,0 m reservados para moitão e limite de subida; meia seção da lança de 0,5 m. Alturas e folgas são estimativas, sem flexão da lança.',
+        'Lingas de 3 ou 4 pernas: só 2 pernas contam na tração por perna, por tratar a peça como rígida. A linga e as manilhas levam também o peso do balancim e dos acessórios.',
+        (gs => gs.length ? 'Pé da lança: ' + gs.map(g => `${r.dois ? `guindaste ${g.i}, ` : ''}${f(g.pino, 2)} m do piso e ${f(g.recuo, 2)} m atrás do centro de giro${raiz.Modelos.achar(d[`g${g.i}_modelo`]) ? ', medidas do modelo' : ', valores supostos'}`).join('; ') + '. ' : '')(r.guindastes.filter(g => !g.munck)) + '2,0 m reservados para moitão e limite de subida; meia seção da lança de 0,5 m. Alturas e folgas são estimativas, sem flexão da lança.',
         'Pressão uniforme sob os dormentes, que devem ter rigidez para distribuir a carga. Guindaste nivelado. Sem galerias, valas ou taludes além dos marcados no mapa. Vala: afastamento de 2 vezes a profundidade, no mínimo 2 m.',
-        'Vento: o limite do fabricante supõe até 1,2 m² de área por tonelada. Acima disso, multiplica-se por raiz(1,2 x peso / (área x 1,2)), com a peça tratada como caixa. Prevalece o manual, se for mais restritivo.',
+        'Vento: o limite do fabricante supõe até 1,2 m² de área por tonelada. Acima disso, multiplica-se por raiz(1,2 x peso / (área x 1,2)), com a peça tratada como caixa e a maior face contra o vento. O limite vale para a rajada na ponta da lança, no ponto mais alto do trajeto. Prevalece o manual, se for mais restritivo.',
+        ...(!d.ventotipo ? ['Vento previsto tratado como rajada na altura da ponta da lança.'] : []),
         ...(/10$/.test(d.ventotipo || '') ? [`Vento previsto a 10 m do piso levado à ponta da lança: v x [(altura/10)^0,14 + 0,4]${d.ventotipo === 'rajada10' ? ' / 1,4, por ser rajada' : ', por ser média de 10 minutos'}. Conforme a apostila de vento da Liebherr.`] : []),
         ...(r.guindastes.some(g => g.munck) ? ['Munck: braço articulado tratado como reta entre a coluna e a ponta. Altura do gancho e folga entre braço e peça vêm do diagrama do fabricante, conferidas por quem preencheu.'] : []),
         ...(r.guindastes.some(g => g.desvio) ? ['Centro das patolas, raio do contrapeso e desenhos: medidas do modelo, lidas no manual do fabricante. Conferir com a máquina que vai ao serviço.'] : []),
         ...(r.guindastes.some(g => g.patolaCorr) ? ['Carga por patola corrigida para o raio atual: soma-se o momento a mais da carga e da lança (peso suposto de 10% da capacidade nominal), na pior direção. Confirmar com o fabricante.'] : []),
         ...(r.mapa.ativo && (r.mapa.fim || r.mapa.obst.length) ? ['Mapa: distâncias medidas ao longo do trajeto desenhado, com lança reta e sem balanço da carga. Só valem para os obstáculos marcados.' + (r.guindastes.some(g => g.caudaEst) ? ' Giro do contrapeso suposto: ' + r.guindastes.filter(g => g.caudaEst).map(g => f(g.cauda) + ' m').join(' e ') + '.' : '')] : []),
-        'Tabela de carga: entre dois raios, usa-se a capacidade do raio maior. Içamento crítico: dois guindastes, utilização acima de 75% ou rede elétrica próxima.',
-        'Não são verificados: olhais e pontos de pega, estabilidade e resistência da peça, efeitos dinâmicos além da margem adotada.']
-        .reduce((yy, t, i) => { for (const l of quebra((i + 1) + '. ' + t, W, 8)) { s += T(X, yy, l, { t: 8 }); yy += 11.5; } return yy + 3.5; }, y + 16);
+        'Tabela de carga: entre dois raios, usa-se a capacidade do raio maior. Içamento crítico: dois guindastes, utilização acima de 75% ou rede elétrica próxima.' + (r.critico ? ` Este é crítico: ${r.critico}.` : ''),
+        'Não são verificados: olhais e pontos de pega, estabilidade e resistência da peça, efeitos dinâmicos além da margem adotada. Gerado pelo app Plano de rigging, versão ' + raiz.Calc.VERSAO + '.']
+        .reduce((yy, t, i) => { const ls = quebra((i + 1) + '. ' + t, W, 8); if (yy + (ls.length - 1) * 11.5 > FIM + 2) { nova('Memória de cálculo', s); s = T(X, Y + 10, 'Hipóteses adotadas (continuação)', { b: 1, t: 9 }); yy = Y + 26; } for (const l of ls) { s += T(X, yy, l, { t: 8 }); yy += 11.5; } return yy + 3.5; }, y + 16);
       nova('Memória de cálculo', s); }
     { // Verificações
       const cols = [0, 80, 262, 358, 464, 540]; let s = '', y = Y, itens = r.checks.slice(), parte = 1; const ob = c => c.nota ? quebra(c.nota, W - cols[5] - 8, 6.5) : [''], alt = (c, a) => Math.max(a, ob(c).length * 8 + a - 8.4), cabeNuma = a => itens.reduce((t, c) => t + alt(c, a), 15) <= FIM - Y, ah = [13.4, 12.8, 12.2, 11.6].find(cabeNuma) || 13.4;
@@ -296,6 +300,7 @@
       }
       nova('Verificações' + (parte > 1 ? ' (cont.)' : ''), s); }
     const varias = (tit, ps) => ps.forEach((p, i) => nova(tit + (i ? ' (cont.)' : ''), p.s));
+    { const c = raiz.Faixas.confirmados(d); if (c.length) varias('Valores confirmados', grade([['Dado', 220, 1], ['No plano', 100], ['Aviso do app, confirmado por quem preencheu', 442]], c, 8, 17, X, Y, FIM)); }
     varias('Sequência da operação', grade([['Nº', 34, 1], ['Etapa', 110, 1], ['O que fazer', 580], ['Feito', 70]], Campo.sequencia(d, r).map(([a, b], i) => [i + 1, a, b, '']), 8.5, 30, X, Y, FIM));
     { const ps = grade([['Perigo', 150, 1], ['Como acontece', 200], ['Controle', 344], ['Responsável', 100]], Campo.riscos(d, r).map(l => [...l, '']), 8, 32, X, Y, FIM - 12);
       ps[ps.length - 1].s += T(X, FIM - 2, 'Análise inicial, gerada dos dados do plano. A equipe completa no local, antes de começar.', { c: '#555', t: 7 }); varias('Análise de risco', ps); }
@@ -312,7 +317,7 @@
         ['Durante a operação', ['Fazer içamento de teste a poucos centímetros do piso e verificar estabilidade, freios e patolas.', 'Ninguém permanece nem passa sob a carga suspensa.', 'Parar se o vento passar do limite, se houver raio, chuva forte ou perda de comunicação.', 'Não soldar em peça suspensa pelo guindaste.', 'Perto de rede elétrica, seguir a análise específica e a NR-10.', ...(r.dois ? ['Com dois guindastes: um só comando, movimentos lentos, um movimento por vez, cabos na vertical.'] : [])]],
         ['Validade', ['Qualquer mudança de peça, peso, equipamento, acessório, posição ou solo exige revisão deste plano.', 'O plano só vale com a assinatura do responsável técnico habilitado e, quando exigida, com a ART.']]];
       for (const [t, l] of blocos) { s += T(X, y, t.toLocaleUpperCase('pt-BR'), { t: 9 }); y += 15; for (const i of l) for (const [k, q] of quebra(i, W - 20, 8.5).entries()) { if (!k) s += t === 'Validade' ? C(X + 5, y - 3, 1.5, { f: '#111' }) : R(X, y - 7, 8, 8); s += T(X + 14, y, q, { t: 8.5 }); y += 13.5; } y += 9; }
-      if (d.obs) { s += T(X, y, 'Observações', { b: 1, t: 10 }); y += 15; for (const q of quebra(d.obs, W, 8.5)) { if (y > FIM - 6) break; s += T(X, y, q, { t: 8.5 }); y += 12; } }
+      if (d.obs) { s += T(X, y, 'Observações', { b: 1, t: 10 }); y += 15; for (const q of quebra(linhas(d.obs), W, 8.5)) { if (y > FIM - 6) { nova('Condições gerais', s); s = T(X, Y + 12, 'Observações (continuação)', { b: 1, t: 10 }); y = Y + 28; } s += T(X, y, q, { t: 8.5 }); y += 12; } }
       nova('Condições gerais', s); }
 
     for (const g of r.guindastes) { const im = d[`g${g.i}_manual`]; if (/^data:image\/jpeg;base64,[\w+/=]+$/.test(im || '')) nova('Página do manual' + (r.dois ? `, guindaste ${g.i}` : ''), `<image x="${X}" y="${Y}" width="${W}" height="${FIM - Y}" preserveAspectRatio="xMidYMid meet" href="${im}"/>`); }

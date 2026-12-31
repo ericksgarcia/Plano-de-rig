@@ -16,11 +16,13 @@
     if (falta.length) return { falta, lista: [] };
     const base = { ...d, [p + 'rmax']: v(raio) };
     delete base[p + 'equip'];
+    base[p + 'alte'] = d[p + 'alte'] || '0';
     for (const k of ['angulo', 'cmax', 'cmin', 'patola', 'patref', 'cabo', 'tabcfg']) delete base[p + k];
     if (!(n(p + 'rmin') > 0 && n(p + 'rmin') <= raio)) delete base[p + 'rmin'];
     Object.assign(base, { [p + 'cabo']: '0', [p + 'ckgm']: '0', [p + 'passadas']: '1', [p + 'jib']: '0', [p + 'outros']: d[p + 'outros'] || '0' });
     // Sem linga definida, supõe altura de 60% da maior medida da peça, no mínimo 2 m.
-    if (!(n(p + 'pernas') && n(p + 'lcomp') && d[p + 'vao'] && d[p + 'lkgm'])) Object.assign(base, { [p + 'pernas']: '1', [p + 'vao']: '0', [p + 'lkgm']: '0', [p + 'lcomp']: v(Math.max(2, .6 * Math.max(n('comprimento') || 0, n('largura')))) });
+    if (n(p + 'pernas') && n(p + 'lcomp') && d[p + 'vao']) base[p + 'lkgm'] = d[p + 'lkgm'] || '9'; // sem o peso da linga, supõe corrente de 20 mm
+    else Object.assign(base, { [p + 'pernas']: '1', [p + 'vao']: '0', [p + 'lkgm']: '0', [p + 'lcomp']: v(Math.max(2, .6 * Math.max(n('comprimento') || 0, n('largura')))) });
     const achar = R => {
       const melhor = new Map(); base[p + 'rmax'] = v(R); if (Calc.num(base[p + 'rmin']) > R) delete base[p + 'rmin'];
       for (const it of itens) {
@@ -28,7 +30,7 @@
         const x = it.dados, nom = Calc.num(x.nominal); if (!nom || !x.tabela) continue;
         const cp = Calc.num(x.contrapeso) ?? Infinity, chave = (it.meu ? 'm' : '') + x.modelo, ja = melhor.get(chave);
         if (ja && ja.cp <= cp) continue;
-        const e = { ...base, [p + 'nominal']: x.nominal, [p + 'tabela']: x.tabela, [p + 'tabun']: x.tabun || 'kg', [p + 'moitao']: x.moitao || String(Math.round(nom * 1000 * RESERVA)), [p + 'jib']: x.jib || '0' };
+        const e = { ...base, [p + 'modelo']: x.modelo, [p + 'nominal']: x.nominal, [p + 'tabela']: x.tabela, [p + 'tabun']: x.tabun || 'kg', [p + 'moitao']: x.moitao || String(Math.round(nom * 1000 * RESERVA)), [p + 'jib']: x.jib || '0' };
         let ok = null;
         for (const l of Calc.lancas(x.tabela)) {
           if (l <= R) continue;

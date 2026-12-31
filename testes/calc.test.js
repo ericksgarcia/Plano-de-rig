@@ -60,14 +60,18 @@ test('tabela ilegível reprova', () => {
   assert.equal(st(calcular({ ...ex, g1_tabela: '', g1_cmax: '235000' }), 1, 'Capacidade nominal'), 'falha');
 });
 test('vento: peça com muita área reduz o limite', () => {
-  const r = calcular(ex); perto(r.guindastes[0].vlim, 9.9 * Math.sqrt(1.2 * 18 / (9 * 3.4 * 1.2)), .001);
+  const r = calcular(ex); perto(r.guindastes[0].vlim, 9.9 * Math.sqrt(1.2 * 18 / (Math.hypot(9, 2.6) * 3.4 * 1.2)), .001);
   perto(calcular({ ...ex, comprimento: '3', altura: '1' }).guindastes[0].vlim, 9.9, 1e-9);
+  // Chapa deitada: conta a face grande.
+  const t = calcular({ ...ex, peso: '1500', comprimento: '6', largura: '3', altura: '0,05' }); perto(t.vela, 21.6, 1e-9); assert.equal(calcular({ ...ex, largura: '' }).vela, null);
 });
 test('destino mais alto que a subida reprova', () => assert.equal(st(calcular({ ...ex, hdest: '1,5' }), 0, 'Altura para'), 'falha'));
 test('as dicas resolvem o problema', () => {
   const dica = (r, n) => r.checks.find(c => c.g === 1 && c.nome.startsWith(n)).nota;
-  let q = dica(calcular({ ...ex, solo: '2' }), 'Press').match(/\d+/)[0];
-  assert.equal(st(calcular({ ...ex, solo: '2', g1_dqtd: q }), 1, 'Press'), 'ok');
+  let q = dica(calcular({ ...ex, solo: '3' }), 'Press').match(/\d+/)[0];
+  assert.equal(st(calcular({ ...ex, solo: '3', g1_dqtd: q }), 1, 'Press'), 'ok');
+  // Área que nenhum dormente comum distribui: não oferece correção de um toque.
+  const c = calcular({ ...ex, solo: '1' }).checks.find(c => c.g === 1 && c.nome.startsWith('Press')); assert.equal(c.conf, undefined); assert.match(c.nota, /placa rígida/);
   q = dica(calcular({ ...ex, g1_rmax: '14' }), 'Utiliza').match(/raio até ([\d,]+)/)[1];
   assert.equal(st(calcular({ ...ex, g1_rmax: q }), 1, 'Utiliza'), 'ok');
 });
@@ -116,7 +120,7 @@ test('mapa: afastar o guindaste muda raio e capacidade e apaga o que era do raio
   assert.equal(st(r, 1, 'Carga por patola'), 'atencao'); assert.equal(st(r, 2, 'Carga por patola'), 'ok');
   const p = r.guindastes[0]; perto(p.patola, 40040 + (p.total + 4000) * 1.6 * Math.hypot(1 / 7.7, 1 / 6.3) / 2, 1);
   Mapa.aoRaio(d, 1, 8); const q = calcular(d, Mapa.sincronizar(d));
-  assert.equal(st(q, 1, 'Carga por patola'), 'ok'); assert.equal(q.guindastes[0].patola, 40040); assert.equal(d.g1_angulo, '69,6'); assert.equal(d.g1_cmax, '23500');
+  assert.equal(st(q, 1, 'Carga por patola'), 'ok'); assert.equal(q.guindastes[0].patola, 40040); assert.equal(d.g1_angulo, ex.g1_angulo); assert.equal(d.g1_cmax, '23500');
 });
 test('mapa: destino dá raio mínimo e máximo; um guindaste gira, dois andam em linha reta', () => {
   const um = noMapa({ qtd: '1' }); Object.assign(um, { g1_x: '0', g1_y: '0', p_x: '10', p_y: '0', f_x: '0', f_y: '12' });
@@ -203,7 +207,7 @@ test('textos de campo saem dos dados do plano', () => {
   const d = noMapa({ rede: 'sim', obst: ob('vala', 40, 40) }), r = Mapa.analisar(d);
   const seq = Campo.sequencia(d, r).map(x => x.join(' ')).join(' '), ris = Campo.riscos(d, r), conf = Campo.conferencia(d, r);
   assert.match(seq, /13\.479 kg no guindaste 1 e 6\.121 kg/); assert.match(seq, /até 1,6 m/); assert.match(seq, /carreta, a 1,2 m/); assert.match(seq, /Rede elétrica/);
-  assert.match(ris.find(x => x[0] === 'Vento')[2], /7,6 m\/s \(27 km\/h\)/); assert.ok(ris.some(x => /vala/.test(x[0]))); assert.ok(ris.some(x => /Choque/.test(x[0]))); assert.ok(!Campo.riscos(ex, calcular(ex)).some(x => /Choque|vala/.test(x[0])));
+  assert.match(ris.find(x => x[0] === 'Vento')[2], /7,4 m\/s \(27 km\/h\)/); assert.ok(ris.some(x => /vala/.test(x[0]))); assert.ok(ris.some(x => /Choque/.test(x[0]))); assert.ok(!Campo.riscos(ex, calcular(ex)).some(x => /Choque|vala/.test(x[0])));
   assert.ok(conf.length > 18); assert.ok(![seq, ...ris.flat(), ...conf.flat()].some(t => /undefined|null|NaN/.test(t)));
   const vazio = { qtd: '1' }, rv = Mapa.analisar(vazio); for (const t of [...Campo.sequencia(vazio, rv), ...Campo.riscos(vazio, rv), ...Campo.conferencia(vazio, rv)].flat()) assert.ok(!/undefined|null|NaN/.test(t), t);
 });

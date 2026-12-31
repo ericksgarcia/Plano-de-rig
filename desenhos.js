@@ -2,7 +2,7 @@
 (function (raiz) {
   const Calc = raiz.Calc, { f, rad, PE_LANCA } = Calc;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-  const limpa = s => String(s ?? '').replace(/[–—]/g, '-').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[^\x20-\xFF]/g, '');
+  const limpa = s => String(s ?? '').normalize('NFC').replace(/[–—]/g, '-').replace(/[“”]/g, '"').replace(/[‘’′]/g, "'").replace(/″/g, '"').replace(/−/g, '-').replace(/≤\s*/g, 'até ').replace(/≥\s*/g, 'mínimo ').replace(/[•▪●]/g, '-').replace(/…/g, '...').replace(/→/g, '>').replace(/[\s\u200b-\u200f\ufeff\ufe0f]+/g, ' ').replace(/[^\x20-\x7E\xA1-\xFF]/gu, '?');
   const n2 = v => +v.toFixed(2);
   const T = (x, y, s, o = {}) => `<text x="${n2(x)}" y="${n2(y)}" font-family="Helvetica, Arial, sans-serif" font-size="${o.t || 7.5}" fill="${o.c || '#111'}"${o.b ? ' font-weight="bold"' : ''}${o.a ? ` text-anchor="${o.a}"` : ''}>${esc(limpa(s))}</text>`;
   const L = (a, b, c, d, o = {}) => `<line x1="${n2(a)}" y1="${n2(b)}" x2="${n2(c)}" y2="${n2(d)}" stroke="${o.c || '#111'}" stroke-width="${o.w || .6}"${o.d ? ` stroke-dasharray="${o.d}"` : ''}/>`;
@@ -33,8 +33,10 @@
   // Vista lateral em escala. final=true mostra a peça já no destino.
   function corte(r, X, Y, W, H, final) {
     if (!pronto(r)) return falta(X, Y, W, H);
-    const [a, b] = r.guindastes, h = a.rmax, z = final ? r.hdest : r.sobe;
-    const x0 = -a.bc - 1, x1 = b ? h + b.rmax + b.bc + 1 : h + Math.max(r.larg, 3) + 1;
+    // Peça girada em relação à lança: no corte aparece a largura vista daquele lado.
+    { const m = r.mapa, o = m?.ini, H = o && m.gancho(o, 0); if (H && r.larg && r.comp) { const t = o.a - Math.atan2(H[1] - m.g[0].y, H[0] - m.g[0].x); if (Math.abs(Math.sin(t)) > .02) r = { ...r, larg: Math.abs(Math.cos(t)) * r.larg + Math.abs(Math.sin(t)) * r.comp, larg0: r.larg }; } }
+    const [a, b] = r.guindastes, h = a.rmax, z = final ? r.hdest || 0 : r.sobe;
+    const fr = g => g.munck ? 4 : g.bc + 1, x0 = -fr(a), x1 = b ? h + b.rmax + fr(b) : h + Math.max(r.larg, 3) + 1;
     const top = Math.max(...r.guindastes.map(g => g.munck ? cotovelo(g.rmax, g.ponta)[1] : g.ponta), r.sobe + r.alt) + 1.5;
     const e = Math.min(W / (x1 - x0), (H - 24) / top), ox = X + (W - e * (x1 - x0)) / 2, chao = Y + H - 22;
     const px = x => ox + (x - x0) * e, py = y => chao - y * e;
@@ -46,19 +48,19 @@
     }
     s += peca(r, px(h), py(z), e);
     r.guindastes.forEach((g, k) => {
-      const c = k ? h + b.rmax : 0, d = k ? -1 : 1, q = x => px(c + d * x), m = g.bc / 2;
+      const c = k ? h + b.rmax : 0, d = k ? -1 : 1, q = x => px(c + d * x), tr = Math.max(6.3, g.bc + .6), m = g.munck ? 1 : g.bc / 2, X = g.munck ? v => -3.1 + (v + 1.72) / 2.77 * (tr + 3.1) : v => v * m;
       const caixa = (xa, xb, ya, yb, o) => { const u = q(xa), n = q(xb); return R(Math.min(u, n), py(yb), Math.abs(n - u), (yb - ya) * e, o); }, du = r.mapa?.g[k]?.du || 0;
       const poli = (ps, o) => P(ps.map(t => [q(t[0]), py(t[1])]), o);
       // Chassi, cabine de estrada e rodas
-      s += caixa(-m * 1.4, m * 1.05, 1.05, 1.65, { f: AM }) + poli([[-m * 1.4, .7], [-m * 1.72, .7], [-m * 1.72, 1.7], [-m * 1.62, 2.7], [-m * 1.32, 2.7], [-m * 1.32, 1.05], [-m * 1.4, 1.05]], { f: AM }) + poli([[-m * 1.68, 1.75], [-m * 1.6, 2.5], [-m * 1.42, 2.5], [-m * 1.42, 1.75]], { f: VI });
-      for (const w of [-1.32, -.72, .28, .7]) s += C(q(w * m), py(.55), .55 * e, { f: PR }) + C(q(w * m), py(.55), .25 * e, { f: CZ });
-      for (const w of [du - m, du + m]) s += caixa(w - .1, w + .1, .35, 1.35, { f: '#ddd' }) + caixa(w - .3, w + .3, .2, .35, { f: '#555' }) + caixa(w - .7, w + .7, 0, .2, { f: '#a8865a' });
+      s += caixa(X(-1.4), X(1.05), 1.05, 1.65, { f: AM }) + poli([[X(-1.4), .7], [X(-1.72), .7], [X(-1.72), 1.7], [X(-1.62), 2.7], [X(-1.32), 2.7], [X(-1.32), 1.05], [X(-1.4), 1.05]], { f: AM }) + poli([[X(-1.68), 1.75], [X(-1.6), 2.5], [X(-1.42), 2.5], [X(-1.42), 1.75]], { f: VI });
+      for (const w of [-1.32, -.72, .28, .7]) s += C(q(X(w)), py(.55), .55 * e, { f: PR }) + C(q(X(w)), py(.55), .25 * e, { f: CZ });
+      for (const w of [du - g.bc / 2, du + g.bc / 2]) s += caixa(w - .1, w + .1, .35, 1.35, { f: '#ddd' }) + caixa(w - .3, w + .3, .2, .35, { f: '#555' }) + caixa(w - .7, w + .7, 0, .2, { f: '#a8865a' });
       // Superestrutura, contrapeso e cabine de operação
-      if (g.munck) s += caixa(-.35, .35, 1.65, PE_LANCA, { f: '#555' }) + caixa(.6, m * 1.05 + 1.5, 1.65, 1.95, { f: '#8b9aa3' });
+      if (g.munck) s += caixa(-.35, .35, 1.65, PE_LANCA, { f: '#555' }) + caixa(.6, tr, 1.65, 1.95, { f: '#8b9aa3' });
       else s += caixa(-.9, .9, 1.65, 1.9, { f: '#555' }) + caixa(-2.6, 1.2, 1.9, 2.35, { f: AM }) + caixa(-3, -1.7, 1.9, 3.05, { f: PR });
       const co = Math.cos(rad(g.angulo)), se = Math.sin(rad(g.angulo)), pe = g.rmax - g.lanca * co;
-      const ax = (t, v = 0) => [pe + g.lanca * t * co - se * v, PE_LANCA + g.lanca * t * se + co * v];
-      const cil = ax(Math.min(.3, 5 / g.lanca), -.3), A = [q(pe), py(PE_LANCA)], B = [q(g.rmax), py(g.ponta)];
+      const ax = (t, v = 0) => [pe + g.lanca * t * co - se * v, g.pino + g.lanca * t * se + co * v];
+      const cil = ax(Math.min(.3, 5 / g.lanca), -.3), A = [q(pe), py(g.pino)], B = [q(g.rmax), py(g.ponta)];
       if (g.munck) {
         const k0 = [0, PE_LANCA], k1 = cotovelo(g.rmax, g.ponta), k2 = [g.rmax, g.ponta], vara = (u, v, t, o) => { const l = Math.hypot(v[0] - u[0], v[1] - u[1]), a = -(v[1] - u[1]) / l * t, b = (v[0] - u[0]) / l * t; return poli([[u[0] + a, u[1] + b], [v[0] + a, v[1] + b], [v[0] - a, v[1] - b], [u[0] - a, u[1] - b]], o); };
         s += vara(k0, k1, .26, { f: AM, w: .8 }) + vara(k1, k2, .17, { f: AE, w: .8 }) + C(q(k1[0]), py(k1[1]), .3 * e, { f: PR }) + C(q(0), py(PE_LANCA), .3 * e, { f: PR }) + C(B[0], B[1], .16 * e, { f: PR });
@@ -74,11 +76,11 @@
       if (!g.munck) s += T(meio[0], meio[1], 'L ' + f(g.lanca) + ' m', { a: k ? 'start' : 'end', b: 1 }) + T(meio[0], meio[1] + 10, f(g.angulo) + '°' + (g.anguloEst ? ' (est.)' : ''), { a: k ? 'start' : 'end' });
       if (g.gancho != null) {
         // Com dois guindastes os ganchos se projetam no mesmo ponto; o pequeno deslocamento separa as linhas.
-        const gx = px(h) + (r.dois ? (k ? 3 : -3) : 0), gy = py(g.gancho - r.sobe + z), v = Math.min(g.vao || 0, r.larg) / 2 * e, py2 = py(z + r.pega);
+        const gx = px(h) + (r.dois ? (k ? 3 : -3) : 0), gy = py(g.gancho - r.sobe + z), v = Math.max(...Calc.pegas(g, r.larg0 || r.larg, r.comp).map(p => p[0] || p[1])) * e, py2 = py(z + r.pega);
         s += L(B[0], B[1], gx, gy - 9, { w: .9 }) + P([[gx - 3, gy - 10], [gx + 3, gy - 10], [gx + 3, gy - 4], [gx, gy], [gx - 3, gy - 4]], { f: AM, w: .9 }) + L(gx, gy, gx - v, py2, { w: .9 }) + L(gx, gy, gx + v, py2, { w: .9 }) + C(gx - v, py2, 1.6, { f: '#111' }) + C(gx + v, py2, 1.6, { f: '#111' });
       }
       s += cota(Math.min(q(0), q(g.rmax)), Math.max(q(0), q(g.rmax)), chao + 16, 'R ' + f(g.rmax) + ' m');
-      s += T(q(-m * 1.72), py(3.5), nomeG(r, g), { a: k ? 'end' : 'start', b: 1 });
+      s += T(q(X(-1.72)), py(3.5), nomeG(r, g), { a: k ? 'end' : 'start', b: 1 });
     });
     if (z > 0) { const x = px(h + r.larg / 2) + 7; s += L(x, chao, x, py(z)) + L(x - 3, chao, x + 3, chao) + L(x - 3, py(z), x + 3, py(z)) + T(x + 4, (chao + py(z)) / 2 + 3, f(z) + ' m'); }
     return s;
@@ -115,7 +117,7 @@
         else for (const v of [-c / 2, 0, c / 2]) corpos.push([prof(o, 0, v), linha([...loc(o, 0, v), 0], [...loc(o, 0, v), h + .5], { w: 2.5, c: '#5d4c37' }) + (v < c / 2 ? [-.6, 0, .6].map(u => linha([...loc(o, u, v), h], [...loc(o, u, v + c / 2), h], { w: 1, c: '#b3261e' })).join('') : '')]);
       }
       r.guindastes.forEach((g, k) => {
-        const o = m.g[k], [hx, hy] = m.gancho(m.ini, k), raio = Math.hypot(hx - o.x, hy - o.y), h = g.bc / 2, l = g.bl / 2, du = o.du || 0;
+        const o = m.g[k], [hx, hy] = m.gancho(m.ini, k), raio = Math.hypot(hx - o.x, hy - o.y), h = g.bc / 2, l = g.bl / 2, du = o.du || 0, tr = Math.max(6.3, g.bc + .6), X = g.munck ? v => -3.1 + (v + 1.72) / 2.77 * (tr + 3.1) : v => v * h;
         const t = { x: o.x, y: o.y, a: o.lanca }; // parte que gira com a lança
         const circ = arco((p, q) => pj(o.x + g.rmax * p, o.y + g.rmax * q, 0));
         circ.forEach((p, i) => { if (i % 2) { const n = circ[(i + 1) % N]; chao += L(p[0], p[1], n[0], n[1], { c: '#777' }); } });
@@ -124,17 +126,17 @@
           apoios.push([prof(o, u, s * l), cx(o, u - .7, u + .7, s * l - .4, s * l + .4, 0, .2, MA) + cx(o, u - .15, u + .15, s * l - .15, s * l + .15, .2, 1.3, BR)]);
           apoios.push([prof(o, u, s * (l + 1.25) / 2) - .01, cx(o, u - .16, u + .16, Math.min(s * l, s * 1.25), Math.max(s * l, s * 1.25), 1.05, 1.35, AMs)]);
         }
-        alto.push([prof(o, -h * .2, 0), cx(o, -h * 1.4, h * 1.05, -1.25, 1.25, 1, 1.6, AMs)]);
-        alto.push([prof(o, -h * 1.56, 0), cx(o, -h * 1.72, -h * 1.4, -1.25, 1.25, .6, 1.7, AMs) + cx(o, -h * 1.7, -h * 1.42, -1.2, 1.2, 1.7, 2.6, VS)]);
-        const rodas = [-1.32, -.72, .28, .7].map(w => rodaU(o, w * h, la * 1.25, .55, .55)).join('');
-        const tor = g.munck ? ordem([[prof(t, 0, 0), cx(o, -.35, .35, -.35, .35, 1.6, PE_LANCA, ES)], [prof(o, h * .8, 0) - 99, cx(o, .6, h * 1.05 + 1.5, -1.25, 1.25, 1.6, 1.95, ['#b9c1c4', '#8b969b', '#a2acb0'])]]) : ordem([[prof(t, -2.35, 0), cx(t, -3, -1.7, -1.25, 1.25, 1.7, 3, ES)], [prof(t, -.2, 0), cx(t, -1.7, 1.2, -1.1, 1.1, 1.7, 2.3, AMs)], [prof(t, .95, .8), cx(t, .35, 1.55, .35, 1.25, 1.7, 3.3, VS)]]);
+        alto.push([prof(o, -h * .2, 0), cx(o, X(-1.4), X(1.05), -1.25, 1.25, 1, 1.6, AMs)]);
+        alto.push([prof(o, X(-1.56), 0), cx(o, X(-1.72), X(-1.4), -1.25, 1.25, .6, 1.7, AMs) + cx(o, X(-1.7), X(-1.42), -1.2, 1.2, 1.7, 2.6, VS)]);
+        const rodas = [-1.32, -.72, .28, .7].map(w => rodaU(o, X(w), la * 1.25, .55, .55)).join('');
+        const tor = g.munck ? ordem([[prof(t, 0, 0), cx(o, -.35, .35, -.35, .35, 1.6, PE_LANCA, ES)], [prof(o, h * .8, 0) - 99, cx(o, .6, tr, -1.25, 1.25, 1.6, 1.95, ['#b9c1c4', '#8b969b', '#a2acb0'])]]) : ordem([[prof(t, -2.35, 0), cx(t, -3, -1.7, -1.25, 1.25, 1.7, 3, ES)], [prof(t, -.2, 0), cx(t, -1.7, 1.2, -1.1, 1.1, 1.7, 2.3, AMs)], [prof(t, .95, .8), cx(t, .35, 1.55, .35, 1.25, 1.7, 3.3, VS)]]);
         const [tx, ty] = pj(o.x, o.y, 0), baixo = Math.max(...o.base.map(p => pj(...p, 0)[1])) + 16;
         corpos.push([meio, ordem(apoios.filter(p => p[0] < meio)) + ordem(alto) + rodas + ordem(apoios.filter(p => p[0] >= meio)) + tor]);
         { const n = nomeG(r, g), y = Math.max(baixo, ty), l = n.length * 5 + 8; nomes += R(tx - l / 2, y - 9, l, 12.5, { f: '#fff', w: .6 }) + T(tx, y, n, { b: 1, t: 9, a: 'middle' }); }
         // Lança: prisma telescópico no raio em que a peça é pega.
-        const an = Math.abs(raio - g.rmax) < .11 || raio >= g.lanca ? rad(g.angulo) : Math.acos(raio / g.lanca), co = Math.cos(an), se = Math.sin(an), pe = raio - g.lanca * co, ponta = PE_LANCA + g.lanca * se;
+        const an = Calc.anguloEm(g, raio), co = Math.cos(an), se = Math.sin(an), pe = raio - g.lanca * co, ponta = g.pino + g.lanca * se;
         const cd = Math.cos(t.a), sd = Math.sin(t.a), sn = -se * (cd + sd) + co > 0 ? 1 : -1, sv = cd - sd > 0 ? 1 : -1;
-        const pt = (f, v, n) => [...loc(t, pe + g.lanca * f * co - se * n, v), PE_LANCA + g.lanca * f * se + co * n];
+        const pt = (f, v, n) => [...loc(t, pe + g.lanca * f * co - se * n, v), g.pino + g.lanca * f * se + co * n];
         if (g.munck) {
           const [cu, cz] = cotovelo(raio, g.ponta), p0 = [o.x, o.y, PE_LANCA], p1 = [...loc(t, cu, 0), cz], p2 = [hx, hy, g.ponta];
           for (const [p, q, w] of [[p0, p1, 9], [p1, p2, 7]]) lancas += linha(p, q, { w }) + linha(p, q, { w: w - 2, c: AM });
@@ -142,9 +144,9 @@
         if (!g.munck) for (const [t0, t1, v] of [[.42, 1, .24], [.3, .8, .3], [.18, .6, .37], [-.03, .42, .45]]) {
           lancas += face([pt(t0, -v, sn * v), pt(t1, -v, sn * v), pt(t1, v, sn * v), pt(t0, v, sn * v)], sn > 0 ? AC : AE) + face([pt(t0, sv * v, -v), pt(t1, sv * v, -v), pt(t1, sv * v, v), pt(t0, sv * v, v)], AM);
         }
-        const G = [hx, hy, g.gancho ?? r.sobe + r.alt + 2], v = Math.min(g.vao || 0, r.larg) / 2, z = r.sobe + (r.pega ?? r.alt);
+        const G = [hx, hy, g.gancho ?? r.sobe + r.alt + 2], z = r.sobe + (r.pega ?? r.alt);
         lancas += linha([hx, hy, g.munck ? g.ponta : ponta], G, { w: 1 });
-        for (const [i, j] of g.pernas > 2 ? [[-1, -1], [1, -1], [-1, 1], [1, 1]] : g.pernas === 1 ? [[0, 0]] : [[-1, 0], [1, 0]]) lancas += linha(G, [...loc(m.ini, v * i, m.hy[k] + (g.pernas > 2 ? Math.min(v, r.comp / 2) : 0) * j), z], { w: 1 });
+        for (const [i, j] of Calc.pegas(g, r.larg, r.comp)) lancas += linha(G, [...loc(m.ini, i, m.hy[k] + j), z], { w: 1 });
         { const [p, q] = pj(...G); lancas += P([[p - 3.5, q - 7], [p + 3.5, q - 7], [p + 3.5, q], [p, q + 4], [p - 3.5, q]], { f: AM, w: 1 }); }
       });
       // Peça, com sombra no piso
@@ -175,8 +177,8 @@
     return [...meia(ps), ...meia(ps.slice().reverse())];
   }
 
-  // Raio a isolar: até a borda mais distante da peça no raio máximo.
-  const isola = (r, g) => g.rmax ? Math.ceil(g.rmax + Math.max(r.larg || 0, r.comp || 0) / 2) : null;
+  // Raio a isolar: até o canto mais distante da peça no raio máximo.
+  const isola = (r, g) => g.isola;
   const imagem = (ft, w) => `<image href="${ft.href}" x="${n2(w.ox + (ft.x - ft.w / 2) * w.e)}" y="${n2(w.oy + (ft.y - ft.h / 2) * w.e)}" width="${n2(ft.w * w.e)}" height="${n2(ft.h * w.e)}" preserveAspectRatio="none"/>`;
   // Janela do mapa: tudo o que importa, com folga em volta para arrastar.
   function janela(r, X, Y, W, H, folga, raios) {
@@ -193,6 +195,9 @@
     const px = x => ox + x * e, py = y => oy + y * e, pj = p => [px(p[0]), py(p[1])], poli = (ps, o) => P(ps.map(pj), o);
     const ln = (p, q, o) => L(px(p[0]), py(p[1]), px(q[0]), py(q[1]), o);
     const rot = (x, y, s, c = '#111') => { const l = s.length * t * .54 + 10; return R(x - l / 2, y - t * .95, l, t * 1.5, { f: '#fff', c, w: 1 }) + T(x, y + t * .15, s, { a: 'middle', b: 1, t, c }); };
+    // Corta a figura na borda do quadro: a faixa da rede não pode cobrir o carimbo.
+    const x0q = (X - ox) / e, x1q = (X + W - ox) / e, y0q = (Y - oy) / e, y1q = (Y + H - oy) / e;
+    const apara = ps => mv ? ps : [[0, x0q, 1], [0, x1q, -1], [1, y0q, 1], [1, y1q, -1]].reduce((l, [i, v, d]) => { const n = []; l.forEach((p, k) => { const q = l[(k + 1) % l.length], a = (p[i] - v) * d >= 0, b = (q[i] - v) * d >= 0; if (a) n.push(p); if (a !== b && (l.length > 2 || k === 0)) { const t = (v - p[i]) / (q[i] - p[i]); n.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]); } }); return n; }, ps);
     let s = '', tag = '';
     if (mv) {
       const passo = e > 14 ? 1 : 5, x0 = Math.ceil((X - ox) / e / passo) * passo, y0 = Math.ceil((Y - oy) / e / passo) * passo;
@@ -202,10 +207,10 @@
       r.guindastes.forEach((g, k) => { if (g.rPermitido) s += `<circle cx="${n2(px(m.g[k].x))}" cy="${n2(py(m.g[k].y))}" r="${n2(g.rPermitido * e)}" fill="#fff" fill-opacity=".5" stroke="#111" stroke-width="1"/>`; });
     }
     if (!mv && m.foto) { const id = `fc${Math.round(X)}-${Math.round(W)}`; s += `<defs><clipPath id="${id}"><rect x="${n2(X)}" y="${n2(Y)}" width="${n2(W)}" height="${n2(H)}"/></clipPath></defs><g clip-path="url(#${id})">${imagem(m.foto, { e, ox, oy })}</g>`; }
-    if (!mv) for (const o of m.obst) if (o.faixa) s += poli(o.faixa, { f: '#f1cdc9', w: 0 });
+    if (!mv) for (const o of m.obst) if (o.faixa) s += poli(apara(o.faixa), { f: '#f1cdc9', w: 0 });
     for (const o of m.obst) {
       const ruim = r.checks.some(c => c.k === `o_${o.i}_c` && c.status === 'falha'), [x, y] = [px(o.x), py(o.y)], med = o.falta ? '' : o.t === 'vala' ? `, ${f(o.H)} m de fundo` : `, ${f(o.H)} m de altura`;
-      if (o.t === 'rede') { s += ln(loc(o, 0, -(o.C || 20) / 2), loc(o, 0, (o.C || 20) / 2), { c: '#b3261e', w: 2.5, d: '10 4' }); }
+      if (o.t === 'rede') { const a = apara([loc(o, 0, -(o.C || 20) / 2), loc(o, 0, (o.C || 20) / 2)]); if (a.length > 1) s += ln(a[0], a[1], { c: '#b3261e', w: 2.5, d: '10 4' }); }
       else s += poli(o.base, { f: o.t === 'vala' ? '#b59b78' : '#a2acb0', c: ruim ? '#b3261e' : '#111', w: ruim ? 2 : 1 });
       tag += rot(x, y, o.rot + (mv ? '' : med), ruim ? '#b3261e' : '#111');
     }
@@ -224,8 +229,8 @@
       for (const u of [o.du - h, o.du + h]) { s += cb(u - .15, u + .15, -l, l, '#111'); for (const v of [-l, l]) s += cb(u - .7, u + .7, v - .4, v + .4, '#c9ab80'); }
       const real = g.munck ? null : raiz.Modelos.achar(o.modelo);
       if (real) { const w = real.larg / 2, a = real.frente, b = real.tras; for (const x of real.eixos) for (const v of [-1, 1]) s += cb(x - real.pneu / 2, x + real.pneu / 2, v * (w - .4), v * (w + .03), '#333'); s += cb(a, b, -w + .12, w - .12, AM); if (real.tipo !== 'rt') s += cb(a, a + 2, -w, w, '#fff') + cb(a + .1, a + .45, -w + .2, w - .2, VI); }
+      else if (g.munck) { const tr = Math.max(6.3, g.bc + .6); s += cb(-3.1, tr, -1.25, 1.25, AM) + cb(-3.1, -1.7, -1.25, 1.25, '#fff') + cb(-3, -2.7, -1.05, 1.05, VI) + cb(.6, tr, -1.25, 1.25, '#a2acb0'); }
       else s += cb(-h * 1.45, h * 1.05, -1.3, 1.3, AM) + cb(-h * 1.45, -h * .95, -1.3, 1.3, '#fff') + cb(-h * 1.4, -h * 1.25, -1.1, 1.1, VI);
-      if (g.munck) s += cb(.6, h * 1.05 + 1.5, -1.25, 1.25, '#a2acb0');
       s += (g.munck ? '' : poli(ret(torre, -2.6, -1.4, -1.2, 1.2), { f: '#333' })) + C(px(o.x), py(o.y), 1.2 * e, { f: '#333' });
       if (m.fim) s += ln([o.x, o.y], m.gancho(m.fim, k), { d: '6 4', w: 1.2, c: '#555' });
       s += poli(ret(torre, -1, raio, -.35, .35), { f: mal && mv ? '#e2776f' : AM, w: .9 }) + C(px(H1[0]), py(H1[1]), mv ? 4 : 2.5, { f: '#111' });
@@ -258,30 +263,30 @@
   function umAlcance(g, r, d, X, Y, W, H) {
     const p = `g${g.i}_`, nome = nomeG(r, g), t = W > 600 ? 9 : 8;
     if (!g.lanca || !g.rmax || !g.ponta || !r.alt || r.sobe == null) return T(X + W / 2, Y + H / 2, `${nome}: informe ${g.munck ? 'raio, linga' : 'lança, raio'} e peça para ver o alcance`, { a: 'middle', c: '#666', t: 9 });
-    const ls = g.munck ? [] : [...new Set([...Calc.lancas(d[p + 'tabela']), g.lanca])].sort((a, b) => a - b), pe = PE_LANCA;
+    const ls = g.munck ? [] : [...new Set([...Calc.lancas(d[p + 'tabela']), g.lanca])].sort((a, b) => a - b), pe = g.pino, rec = g.recuo;
     const arcos = ls.map(l => {
       const tb = Calc.lerTabela(d[p + 'tabela'], d[p + 'tabun'] === 't' ? 't' : 'kg', l), pts = tb?.pts || [];
       const serve = g.total && r.limite ? pts.filter(q => g.total / q[1] * 100 <= r.limite) : [];
       return { l, r0: pts[0]?.[0], r1: pts.at(-1)?.[0], serve: serve.length ? serve.at(-1)[0] : null };
     });
-    const rm = Math.max(g.rmax + (r.larg || 0), ...arcos.map(a => a.r1 || 0)) * 1.06, zm = Math.max(g.ponta, r.sobe + r.alt, g.munck ? Math.max(g.hgancho || 0, cotovelo(g.rmax, g.ponta)[1]) : 0, ...arcos.map(a => pe + a.l)) * 1.05;
-    const e = Math.min((W - 40) / (rm + 1.5), (H - 62) / zm), xl = X + 30 + Math.max(0, (W - 40 - (rm + 1.5) * e) / 2), x0 = xl + 1.5 * e, y0 = Y + H - 26, px = v => x0 + v * e, py = z => y0 - z * e, passo = [1, 2, 5, 10, 20].find(q => q * e >= 22) || 50;
+    const rm = Math.max(g.rmax + (r.larg || 0), ...arcos.map(a => a.r1 || 0)) * 1.06, atras = Math.max(1.5, rec + .3), zm = Math.max(g.ponta, r.sobe + r.alt, g.munck ? Math.max(g.hgancho || 0, cotovelo(g.rmax, g.ponta)[1]) : 0, ...arcos.map(a => pe + a.l)) * 1.05;
+    const e = Math.min((W - 40) / (rm + atras), (H - 62) / zm), xl = X + 30 + Math.max(0, (W - 40 - (rm + atras) * e) / 2), x0 = xl + atras * e, y0 = Y + H - 26, px = v => x0 + v * e, py = z => y0 - z * e, passo = [1, 2, 5, 10, 20].find(q => q * e >= 22) || 50;
     let s = T(X, Y + 10, nome + (g.munck ? '' : `: ${f(g.total, 0)} kg, limite de ${f(r.limite)}%`), { b: 1, t: t + 1 }) + T(X, Y + 22, g.munck ? 'Dobra dos braços ilustrativa. Confira no diagrama do fabricante.' : 'Traço grosso: raio em que a carga cabe no limite. Número: lança, em metros.', { t, c: '#555' });
     for (let v = 0; v <= rm; v += passo) s += L(px(v), y0, px(v), py(zm), { c: '#c2c2bc', w: .5 }) + T(px(v), y0 + 11, v, { a: 'middle', t: t - 1 });
     for (let z = 0; z <= zm; z += passo) s += L(xl, py(z), px(rm), py(z), { c: z ? '#c2c2bc' : '#111', w: z ? .5 : 1 }) + T(xl - 4, py(z) + 3, z, { a: 'end', t: t - 1 });
     s += T(px(rm), y0 + 21, 'Raio, m', { a: 'end', t: t - 1 }) + T(xl - 26, py(zm) - 5, 'Altura, m', { t: t - 1 });
-    const arco = (l, a, b, o) => { b = Math.min(b, l * .999); if (!(b > a)) return ''; const q = [], N = 40; for (let i = 0; i <= N; i++) { const x = a + (b - a) * i / N; q.push([px(x), py(pe + Math.sqrt(l * l - x * x))]); } return `<polyline points="${q.map(v => n2(v[0]) + ',' + n2(v[1])).join(' ')}" fill="none" stroke="${o.c}" stroke-width="${o.w}"/>`; };
+    const arco = (l, a, b, o) => { b = Math.min(b, l * .999 - rec); if (!(b > a)) return ''; const q = [], N = 40; for (let i = 0; i <= N; i++) { const x = a + (b - a) * i / N; q.push([px(x), py(pe + Math.sqrt(l * l - (x + rec) ** 2))]); } return `<polyline points="${q.map(v => n2(v[0]) + ',' + n2(v[1])).join(' ')}" fill="none" stroke="${o.c}" stroke-width="${o.w}"/>`; };
     let baixo = Infinity;
     for (const a of arcos.slice().reverse()) {
       const at = Math.abs(a.l - g.lanca) < .051;
       if (a.r0) s += arco(a.l, a.r0, a.r1, { c: at ? '#777' : '#b5b5ae', w: at ? 1.4 : .8 }) + (a.serve ? arco(a.l, a.r0, a.serve, { c: at ? '#111' : '#8a8a83', w: at ? 4 : 2.4 }) : '');
-      const u = a.r0 || 0, y = py(pe + Math.sqrt(Math.max(0, a.l * a.l - u * u)));
+      const u = a.r0 || 0, y = py(pe + Math.sqrt(Math.max(0, a.l * a.l - (u + rec) ** 2)));
       if (a.r0 && (at || baixo === Infinity || y - baixo > t)) { s += T(px(u) - 4, y + 3, f(a.l), { a: 'end', b: at, t: t - .5 }); baixo = y; }
     }
     // Este içamento
     const zp = r.sobe, topoY = py(r.sobe + r.alt);
     s += R(px(g.rmax - r.larg / 2), topoY, r.larg * e, r.alt * e, { f: '#fff', w: 1.2 }) + L(px(g.rmax), topoY + 1, px(g.rmax), topoY + 1);
-    if (g.gancho != null) { const h = Math.min(g.vao || 0, r.larg) / 2 * e; for (const q of [-h, h]) s += L(px(g.rmax), py(g.gancho), px(g.rmax) + q, py(zp + (r.pega ?? r.alt)), { w: .9 }); s += L(px(g.rmax), py(g.ponta), px(g.rmax), py(g.gancho), { w: .9 }) + C(px(g.rmax), py(g.gancho), 2.6, { f: AM, w: 1 }); }
+    if (g.gancho != null) { const h = Math.max(...Calc.pegas(g, r.larg, r.comp).map(p => p[0])) * e; for (const q of [-h, h]) s += L(px(g.rmax), py(g.gancho), px(g.rmax) + q, py(zp + (r.pega ?? r.alt)), { w: .9 }); s += L(px(g.rmax), py(g.ponta), px(g.rmax), py(g.gancho), { w: .9 }) + C(px(g.rmax), py(g.gancho), 2.6, { f: AM, w: 1 }); }
     if (g.munck) {
       const [u, z] = cotovelo(g.rmax, g.ponta);
       for (const [a, b, c, h, w] of [[0, pe, u, z, 7], [u, z, g.rmax, g.ponta, 5]]) s += L(px(a), py(b), px(c), py(h), { w }) + L(px(a), py(b), px(c), py(h), { w: w - 2, c: AM });

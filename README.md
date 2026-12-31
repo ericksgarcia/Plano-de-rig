@@ -25,7 +25,7 @@ Em **Tipo de equipamento**, escolha munck. A tabela tem duas colunas: alcance e 
 
 ## Obra de construção civil
 
-Com **É obra de construção civil?** em Sim, o plano cobra o conteúdo do item 18.10.1.17 da NR-18 (`nr18.js`) e imprime uma folha com o que foi informado e o que falta. É ajuda para conferir, não garante conformidade.
+Com **É obra, reforma, demolição ou manutenção de edifício ou via?** em Sim, o plano cobra o conteúdo do item 18.10.1.17 da NR-18 (`nr18.js`) e imprime uma folha com o que foi informado e o que falta. É ajuda para conferir, não garante conformidade.
 
 ## Vento e solo
 
@@ -46,13 +46,15 @@ Em **3D**, arraste para girar e use a roda ou dois dedos para aproximar. A vista
 - Os desenhos partem de modelos 3D prontos, com licença livre (CC BY 4.0) e crédito aos autores em `cad/CREDITOS.md`. São quatro máquinas: Liebherr LTM 1060 (2 a 5 eixos), um multieixo pesado (7 e 8 eixos), Grove RT (terreno acidentado) e um munck. Cada guindaste usa a mais parecida, ajustada às suas medidas: **não é o desenho do fabricante**.
 - **Baixar CAD 3D (DXF)**: arquivo em metros, com camadas separadas, para AutoCAD e similares.
 - Nas máquinas com medidas, o mapa usa a posição real das patolas, que não é centrada no giro, e o caminhão inteiro, com cabine.
-- A ponta da lança segue a conta do plano, que supõe o pé da lança a 2,5 m do piso e no centro do giro.
+- O pé da lança fica atrás do centro de giro. Nos modelos com medidas vale a posição do manual; nos outros, a conta supõe 2,5 m do piso e 2,9 m atrás.
 
 ## Ajuda para não errar
 
 - **Próximo dado**, na faixa amarela, leva ao próximo campo que falta.
 - Cada número é conferido ao digitar (`faixas.js`). Valor impossível não entra na conta; valor fora do comum, como 18 kg para uma máquina de 18 t, vira ponto de atenção até alguém confirmar em **O valor está certo**.
 - Os números também são comparados entre si: linga mais forte que o guindaste, patola com menos que a média do peso, ganchos fora da peça.
+- Uma confirmação vale só para o valor e o aviso conferidos: se o dado muda, o aviso volta. O PDF lista os valores fora do comum que alguém confirmou.
+- Mudar raio, lança, contrapeso ou base apaga a capacidade, o ângulo e o cabo digitados para a configuração anterior.
 - **Revisão antes do PDF** lista o que reprova, o que falta e o que sai em branco.
 
 ## Folhas do PDF
@@ -63,7 +65,7 @@ Os desenhos em traço saem do modelo 3D. Em aparelho sem WebGL, entram os desenh
 
 **Pedir os dados que faltam** monta a mensagem para o cliente ou para o dono do guindaste.
 
-Com dois guindastes, a ferramenta também verifica o uso com a peça inclinada 5°, supondo o centro de gravidade à meia altura.
+Com dois guindastes, a ferramenta também verifica o uso com a peça inclinada 5°, supondo o centro de gravidade à meia altura, e a distância entre as duas lanças e entre os contrapesos em todo o trajeto. Se a peça for virada no ar, cada guindaste é calculado com o peso todo.
 
 ## Mapa
 
@@ -105,6 +107,6 @@ As fontes da biblioteca, o que falta e os outros manuais estão em `MANUAIS.md`.
 - `faixas.js`: valores possíveis e comuns de cada campo
 - `folhas.js`: folhas do PDF
 - `app.js`: formulário
-- `testes/`: rode com `node --test testes/*.test.js`
+- `testes/`: rode com `node --test testes/*.test.js`. Ao publicar, mude `NOME` em `sw.js` e `VERSAO` em `calc.js`; o teste de versão avisa se faltar
 - `testes/segunda-conta.py`: refaz as contas em Python e compara. Rode com `python3 testes/segunda-conta.py`
 - `lib/`: jsPDF 2.5.2, svg2pdf.js 2.2.4 e three.js 0.160.1 (licença MIT)

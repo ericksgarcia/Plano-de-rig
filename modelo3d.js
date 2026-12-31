@@ -152,8 +152,8 @@
     }
 
     function munck(o, t, g, raio, ponta) {
-      const h = g.bc / 2, M = { tipo: 'tc', cor: 'z', larg: 2.5, conves: 1.15, frente: -Math.max(h, 1.6) - 2.6, tras: Math.max(h + .6, 6.4), pneu: 1.04, sapata: .4 }; M.eixos = [M.frente + 1.45, M.tras - 2.55, M.tras - 1.25];
-      camada = 'CAMINHAO_' + g.i; chassi(o, M, { ...g, munck: true }, { u0: -h, u1: h, L: g.bl / 2 });
+      const M = { tipo: 'tc', cor: 'z', larg: 2.5, conves: 1.15, frente: -3.1, tras: Math.max(g.bc + .6, 6.3), pneu: 1.04, sapata: .4 }; M.eixos = [M.frente + 1.45, M.tras - 2.55, M.tras - 1.25];
+      camada = 'CAMINHAO_' + g.i; chassi(o, M, { ...g, munck: true }, { u0: 0, u1: g.bc, L: g.bl / 2 });
       camada = 'CAMINHAO_' + g.i; caixa(o, '#8b979d', .75, M.tras + .05, -1.25, 1.25, 1.15, 1.32); for (const s of [-1, 1]) caixa(o, '#a4b0b5', .75, M.tras + .05, s * 1.25, s * 1.2, 1.32, 1.72);
       camada = 'LANCA_' + g.i; const pe = Calc.PE_LANCA, am = '#e8551c', A = [t.x, -t.y, pe], [cu, cz] = [raio * .42, Math.max(pe, ponta) + Math.min(2.2, raio * .22 + .4)], K = P(t, cu, 0, cz), B = P(t, raio, 0, ponta);
       caixa(t, CH, -.4, .4, -.55, .55, 1.15, 1.5); tubo(am, [t.x, -t.y, 1.5], A, .24, 20);
@@ -215,10 +215,10 @@
 
     // Munck com peças CAD: caminhão com carroceria, coluna, dois braços e extensões até a ponta do plano.
     function munckCad(b, o, t, g, raio, ponta) {
-      const m = b.m, h = g.bc / 2, cores = { P: '#f1f1ee', L: '#e8551c', E: PT, H: CH, A: AC, V: VD, C: CP }, c = b.peca('chassi').caixa, cab = m.cabine_fim ?? -.75, f0 = Math.min(m.frente, -h - .35 + (m.frente - cab)), fx = trechos([[c[0], f0], [cab, f0 + cab - c[0]], [m.carroceria?.[0] ?? .6, m.carroceria?.[0] ?? .6], [c[3], Math.max(c[3], h + .6)]]);
+      const m = b.m, cores = { P: '#f1f1ee', L: '#e8551c', E: PT, H: CH, A: AC, V: VD, C: CP }, c = b.peca('chassi').caixa, cab = m.cabine_fim ?? -.75, f0 = m.frente, fx = trechos([[c[0], f0], [cab, f0 + cab - c[0]], [m.carroceria?.[0] ?? .6, m.carroceria?.[0] ?? .6], [c[3], Math.max(c[3], g.bc + .6)]]);
       const larg = m.larg || 2.5, M = { larg, eixos: m.eixos.map(fx), pneu: m.pneu, conves: m.conves }, q = eixos(o.a, P(o, 0, 0, 0)); camada = 'CAMINHAO_' + g.i; levar(b.peca('chassi'), q, [fx, escala(1), escala(1)], cores, camada, partes);
       m.eixos.forEach((e, i) => { const p = b.peca(!i && b.tem('roda_frente') ? 'roda_frente' : 'roda'), v = (larg / 2 - .02) - p.caixa[4]; for (const s of [-1, 1]) levar(p, { ...(s > 0 ? volta(q) : q), o: P(o, fx(e), s * v, m.pneu / 2) }, [escala(1), escala(1), escala(1)], cores, camada, partes); tubo(CH, P(o, fx(e), -.8, m.pneu / 2), P(o, fx(e), .8, m.pneu / 2), .07, 8); });
-      camada = 'PATOLAS_' + g.i; patolasCad(b, o, { ...M, larg: larg * .9 }, g, { u0: -h, u1: h, L: g.bl / 2 }, cores);
+      camada = 'PATOLAS_' + g.i; patolasCad(b, o, { ...M, larg: larg * .9 }, g, { u0: 0, u1: g.bc, L: g.bl / 2 }, cores);
       camada = 'LANCA_' + g.i; const pe = Calc.PE_LANCA, qs = eixos(t.a, P(t, 0, 0, 0)), k = limita(raio / 6, 1, 1.35), A = P(t, 0, 0, pe), cu = raio * .42, cz = Math.max(pe, ponta) + Math.min(2.2, raio * .22 + .4), K = P(t, cu, 0, cz), B = P(t, raio, 0, ponta), cc = b.peca('coluna').caixa;
       levar(b.peca('coluna'), qs, [escala(k), escala(k), trechos([[cc[2], cc[2]], [cc[5], pe + (cc[5] - (m.pino || pe))]])], cores, camada, partes);
       const braco = (p, q) => { const x = uni(sub(q, p)); return { o: p, x, y: qs.y, z: vet(x, qs.y) }; }, liga = (p, l, L) => { const x = p.caixa, a = Math.min(l, L) * .2; return trechos([[Math.min(x[0], -.001), Math.min(x[0], -.001) * k], [a, a * k], [l - a, L - a * k], [Math.max(x[3], l + .001), L + Math.max(x[3] - l, .001) * k]]); };
@@ -244,20 +244,20 @@
     const comporta = (M, g) => { const h = (g.bc || 0) / 2 + .35; return { ...M, tras: Math.max(M.tras, h), frente: Math.min(M.frente, -h - 1.6) }; };
     r.guindastes.forEach((g, k) => {
       const q = m.g[k], H = m.gancho(pose, k), raio = Math.hypot(H[0] - q.x, H[1] - q.y), t = { x: q.x, y: q.y, a: Math.atan2(H[1] - q.y, H[0] - q.x) }, nom = num(op.d?.[`g${g.i}_nominal`]) || 80, M = Modelos.achar(q.modelo) || comporta(Modelos.generico(nom), g), du = q.du || 0;
-      const an = Math.abs(raio - g.rmax) < .11 || raio >= g.lanca ? rad(g.angulo) : Math.acos(raio / g.lanca), ponta = g.munck ? g.ponta : Calc.PE_LANCA + g.lanca * Math.sin(an);
+      const ponta = g.munck ? g.ponta : g.pino + g.lanca * Math.sin(Calc.anguloEm(g, raio));
       if (g.munck) { const b = Enc.base('munck'); if (b) { usados.add('munck'); munckCad(b, q, t, g, raio, ponta); } else munck(q, t, g, raio, ponta); } else { const b = Enc.base(Enc.qual(M)), bs = { u0: du - g.bc / 2, u1: du + g.bc / 2, L: g.bl / 2 }; camada = 'CAMINHAO_' + g.i; if (b) { usados.add(b.id); chassiCad(b, q, M, g, bs); superiorCad(b, t, M, g, raio, ponta); } else { chassi(q, M, g, bs); superior(t, M, g, raio, ponta); } }
       // Cabo, moitão e lingas
-      camada = 'CABO_' + g.i; const gz = z0 + (g.gancho != null ? g.gancho - r.sobe : r.alt + 2), G = [H[0], -H[1], gz], v = Math.min(g.vao || 0, w) / 2, zp = z0 + (r.pega ?? al), cb = g.munck ? 1 : Math.min(6, Math.max(1, Math.round(g.passadas || 2)));
+      camada = 'CABO_' + g.i; const gz = z0 + (g.gancho != null ? g.gancho - r.sobe : r.alt + 2), G = [H[0], -H[1], gz], pg = Calc.pegas(g, w, c), zp = z0 + (r.pega ?? al), cb = g.munck ? 1 : Math.min(6, Math.max(1, Math.round(g.passadas || 2)));
       for (let i = 0; i < cb; i++) { const f = cb > 1 ? (i / (cb - 1) - .5) * .34 : 0, n = P(t, 0, f, 0), dx = n[0] - t.x, dy = n[1] + t.y; tubo(PT, [G[0] + dx, G[1] + dy, Math.min(gz + .75, ponta - .05)], [G[0] + dx, G[1] + dy, ponta], .013, 6); }
       const bm = Enc.base(g.munck ? 'munck' : 'moitao'), cm = bm && bm.peca(g.munck ? 'gancho' : 'moitao');
       if (cm && g.munck) levar(cm, eixos(t.a, G), [escala(1), escala(1), escala(1)], { P: '#f5c400', L: '#e8551c', E: PT, H: CH, A: AC, V: VD, C: CP }, camada, partes);
       else if (cm) { usados.add('moitao'); const h = Math.min(1.05 + .0045 * Math.min(180, num(op.d?.[`g${g.i}_nominal`]) || 60), Math.max(.6, (ponta - gz) * .7)), k = h / cm.caixa[5]; levar(cm, eixos(t.a, G), [escala(k), escala(k), escala(k)], { ...papeis(M), P: '#f5c400' }, camada, partes); }
       else { const tm = g.munck ? .45 : 1, mo = { x: H[0], y: H[1], a: t.a }; perfil(mo, '#f5c400', [[-.2 * tm, gz + .32], [-.26 * tm, gz + .52 * tm + .1], [-.16 * tm, gz + .8 * tm + .05], [.16 * tm, gz + .8 * tm + .05], [.26 * tm, gz + .52 * tm + .1], [.2 * tm, gz + .32]], -.22 * tm, .22 * tm);
       tubo(PT, [G[0], G[1], gz + .1], [G[0], G[1], gz + .34], .05, 10); tubo(PT, P(mo, -.09, 0, gz + .02), P(mo, .09, 0, gz + .02), .045, 10); tubo(PT, P(mo, .09, 0, gz + .02), P(mo, .12, 0, gz + .16), .035, 10); }
-      camada = 'LINGAS_' + g.i; for (const [i, j] of g.pernas > 2 ? [[-1, -1], [1, -1], [-1, 1], [1, 1]] : g.pernas === 1 ? [[0, 0]] : [[-1, 0], [1, 0]]) tubo('#c0392b', G, P(pose, v * i, m.hy[k] + (g.pernas > 2 ? Math.min(v, c / 2) : 0) * j, zp), .022, 6);
-      if (g.rmax) circulos.push({ camada: 'RAIO_MAXIMO', x: q.x, y: -q.y, r: g.rmax, cor: '#666666' }, { camada: 'AREA_ISOLADA', x: q.x, y: -q.y, r: Math.ceil(g.rmax + Math.max(w || 0, c || 0) / 2), cor: '#d3202a' });
+      camada = 'LINGAS_' + g.i; for (const [i, j] of pg) tubo('#c0392b', G, P(pose, i, m.hy[k] + j, zp), .022, 6);
+      if (g.rmax) circulos.push({ camada: 'RAIO_MAXIMO', x: q.x, y: -q.y, r: g.rmax, cor: '#666666' }, { camada: 'AREA_ISOLADA', x: q.x, y: -q.y, r: g.isola, cor: '#d3202a' });
       // Pontos para as cotas das folhas: eixo da lança e pernas da linga.
-      cotas.push({ pino: g.munck ? null : P(t, -M.recuo, 0, M.pino), ponta: P(t, raio, 0, ponta), giro: [q.x, -q.y, 0], raio, gancho: G, pega: P(pose, v, m.hy[k] + (g.pernas > 2 ? Math.min(v, c / 2) : 0), zp), pega2: P(pose, -v, m.hy[k] + (g.pernas > 2 ? Math.min(v, c / 2) : 0), zp), base: z0, cauda: g.cauda });
+      cotas.push({ pino: g.munck ? null : P(t, -M.recuo, 0, M.pino), ponta: P(t, raio, 0, ponta), giro: [q.x, -q.y, 0], raio, gancho: G, ...(([a, b]) => ({ pega: P(pose, b[0], m.hy[k] + b[1], zp), pega2: P(pose, a[0], m.hy[k] + a[1], zp) }))(pg.length === 1 ? [pg[0], pg[0]] : pg.length === 4 ? [pg[2], pg[3]] : pg), base: z0, cauda: g.cauda });
       rotulos.push({ x: q.x, y: -q.y, texto: `${g.munck ? 'Munck' : 'Guindaste'}${r.dois ? ' ' + g.i : ''}`, modelo: g.munck ? null : M });
     });
     // O que há em volta
