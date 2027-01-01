@@ -7,5 +7,5 @@ test('todo script da página está na lista do sw.js, e a versão impressa é a 
 });
 test('arquivos mudaram: mude NOME em sw.js, VERSAO em calc.js e o código abaixo', () => {
   const h = createHash('sha256'); for (const a of ARQ) if (a !== './') h.update(fs.readFileSync(path.join(R, a), 'utf8').replace(/\r/g, ''));
-  assert.deepEqual([NOME, h.digest('hex').slice(0, 12)], ['rigging-7', '81542ec52813']);
+  assert.deepEqual([NOME, h.digest('hex').slice(0, 12)], ['rigging-8', '4650bd56b256']);
 });

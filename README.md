@@ -37,6 +37,10 @@ O vento pode ser digitado em km/h ou m/s. Se veio da previsão do tempo, que val
 - **Copiar link do plano**: só com o app publicado em um site. O plano vai dentro do próprio link, sem fotos nem logotipo. Quem tiver o link vê os dados.
 - Publicado em um site, abre sem internet depois da primeira visita e pode ser instalado no celular.
 
+## Apresentar
+
+**Apresentar** abre o plano em tela cheia: a câmera passa por içamento, guindastes, amarração, patolamento, área isolada, posição final e resultado, com os números do plano. Avança sozinho; as setas do teclado também servem. O botão aparece quando o plano tem dados para o desenho 3D.
+
 ## Vista 3D e arquivo CAD
 
 Em **3D**, arraste para girar e use a roda ou dois dedos para aproximar. A vista mostra guindaste, lança, patolas, dormentes, lingas, peça, obstáculos e a foto do local, em escala.
@@ -101,6 +105,7 @@ As fontes da biblioteca, o que falta e os outros manuais estão em `MANUAIS.md`.
 - `modelo3d.js`: sólidos 3D e arquivo DXF
 - `cad/`: peças dos modelos 3D e créditos
 - `encaixe.js`: carrega as peças e ajusta às medidas de cada guindaste
+- `apresentar.js`: apresentação em tela cheia
 - `visor3d.js`: tela 3D e imagens do PDF
 - `desenhos.js`: vistas 3D, corte, topo e diagrama de alcance
 - `sw.js`, `manifest.webmanifest`: uso sem internet e instalação

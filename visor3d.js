@@ -29,9 +29,11 @@
     const s = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthTest: false })); s.scale.set(l / 72 * k, k, 1); s.position.set(x, y, z); s.renderOrder = 9; return s;
   }
   function limpar(o) { o.traverse(m => { if (m.isLight) m.dispose?.(); m.geometry?.dispose(); for (const x of [m.material].flat()) { x?.map?.dispose(); x?.dispose(); } }); }
+  // Cor da página em volta: o piso some nela, sem borda.
+  const FUNDO = '#d8d8d4';
   // Monta a cena a partir dos sólidos. Junta as peças de mesma cor para desenhar rápido.
   function montarCena(mod, r) {
-    if (cena) limpar(cena); cena = new T.Scene(); cena.background = new T.Color('#eef0ef'); grupo = new T.Group(); cena.add(grupo);
+    if (cena) limpar(cena); cena = new T.Scene(); cena.background = new T.Color(FUNDO); cena.fog = new T.Fog(FUNDO, 100, 400); grupo = new T.Group(); cena.add(grupo);
     cena.environment = ceu; const cores = new Map(), fios = [], junta = ls => { const a = new Float32Array(ls.reduce((s, l) => s + l.length, 0)); let i = 0; for (const l of ls) { a.set(l, i); i += l.length; } return a; };
     for (const p of mod.partes) {
       const k = p.cor + (p.tri ? '|cad' : ''); if (!cores.has(k)) cores.set(k, { v: [], n: [] }); const q = cores.get(k); if (p.tri) { q.v.push(p.tri); q.n.push(p.nor); fios.push(p.fio); continue; }
@@ -46,16 +48,16 @@
     }
     { const a = junta(fios), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(a, 3)); grupo.add(new T.LineSegments(g, new T.LineBasicMaterial({ color: '#1b1d1f', transparent: true, opacity: .42 }))); }
     const [a, b] = mod.caixa, cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2, R = Math.max(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-    const lado = Math.ceil(R / 10) * 10 + 40, px = Math.round(cx), py = Math.round(cy), chao = new T.Mesh(new T.PlaneGeometry(lado, lado), new T.MeshStandardMaterial({ color: '#bcbfbb', roughness: 1, envMapIntensity: .35 })); chao.position.set(px, py, -.01); chao.receiveShadow = true; cena.add(chao);
+    const lado = Math.ceil(R / 10) * 60 + 40, px = Math.round(cx), py = Math.round(cy), chao = new T.Mesh(new T.PlaneGeometry(lado, lado), new T.MeshStandardMaterial({ color: '#bcbfbb', roughness: 1, envMapIntensity: .35 })); chao.position.set(px, py, -.01); chao.receiveShadow = true; cena.add(chao);
     for (const [q, cor, op] of [[lado, '#9aa09d', .35], [lado / 5, '#6e7572', .6]]) { const g = new T.GridHelper(lado, q, cor, cor); g.rotation.x = Math.PI / 2; g.position.set(px, py, .002); g.material.transparent = true; g.material.opacity = op; cena.add(g); }
     const ft = r.mapa.foto; if (ft) { const im = new Image(), tx = new T.Texture(im); im.onload = () => { tx.needsUpdate = true; desenhar(); }; im.src = ft.href; tx.colorSpace = T.SRGBColorSpace; const p = new T.Mesh(new T.PlaneGeometry(ft.w, ft.h), new T.MeshStandardMaterial({ map: tx, roughness: 1 })); p.position.set(ft.x, -ft.y, .005); p.receiveShadow = true; cena.add(p); }
     for (const c of mod.circulos) { const ps = Array.from({ length: 181 }, (_, i) => new T.Vector3(c.x + c.r * Math.cos(i / 90 * Math.PI), c.y + c.r * Math.sin(i / 90 * Math.PI), .03)), l = new T.Line(new T.BufferGeometry().setFromPoints(ps), new T.LineDashedMaterial({ color: c.cor, dashSize: .6, gapSize: .35 })); l.computeLineDistances(); cena.add(l); }
-    mod.rotulos.forEach((q, i) => { const g = r.guindastes[i]; cena.add(rotulo(q.texto + (g.pior ? `: ${raiz.Calc.f(g.pior)}%` : ''), q.x, q.y, (q.modelo?.alt || 3.5) + 1.6, Math.max(.6, R / 48))); });
+    mod.rotulos.forEach((q, i) => { const g = r.guindastes[i]; cena.add(rotulo(q.texto + (g.pior ? `: ${raiz.Calc.f(g.pior)}%` : ''), q.x, q.y, (q.modelo?.alt || 3.5) + 1.6, Math.max(.6, R / 36))); });
     cena.add(new T.HemisphereLight('#ffffff', '#c9c9c2', .3)); const sol = new T.DirectionalLight('#fffaf0', 1.9); sol.position.set(cx - R * .5, cy - R * .75, R * 1.3); sol.target.position.set(cx, cy, 0); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.bias = -.0006; sol.shadow.normalBias = .03;
     Object.assign(sol.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: R * 4 }); cena.add(sol, sol.target); luz = new T.DirectionalLight('#ffffff', .6); cena.add(luz, luz.target);
   }
   const olho = () => { const c = Math.cos(cam.el); return [cam.alvo[0] + cam.dist * c * Math.cos(cam.az), cam.alvo[1] + cam.dist * c * Math.sin(cam.az), cam.alvo[2] + cam.dist * Math.sin(cam.el)]; };
-  function camera(w, h) { const c = new T.PerspectiveCamera(cam.fov, w / h, Math.max(.1, cam.dist / 200), cam.dist * 6 + 400); c.up.set(0, 0, 1); if (cam.el > 1.5) c.up.set(0, 1, 0); c.position.set(...olho()); c.lookAt(...cam.alvo); c.updateMatrixWorld(); if (luz) { luz.position.copy(c.position); luz.target.position.set(...cam.alvo); luz.target.updateMatrixWorld(); } return c; }
+  function camera(w, h) { const c = new T.PerspectiveCamera(cam.fov, w / h, Math.max(.1, cam.dist / 200), cam.dist * 6 + 400); c.up.set(0, 0, 1); if (cam.el > 1.5) c.up.set(0, 1, 0); c.position.set(...olho()); c.lookAt(...cam.alvo); c.updateMatrixWorld(); if (cena?.fog) { const s = cam.fov > 20 ? 1 : 1e3; cena.fog.near = cam.dist * 1.15 * s; cena.fog.far = (cam.dist * 2.6 + 30) * s; } if (luz) { luz.position.copy(c.position); luz.target.position.set(...cam.alvo); luz.target.updateMatrixWorld(); } return c; }
   // Enquadra tudo: aproxima até a caixa do modelo encostar na borda.
   function enquadrar(mod, w, h) {
     const [a, b] = mod.caixa; cam.alvo = a.map((v, i) => (v + b[i]) / 2); cam.dist = 1000;
@@ -85,7 +87,7 @@
       const [a, b] = [...ds.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (ant) zoom(ant / d); ant = d; andar(dx / 2, dy / 2, c.clientHeight);
     });
     for (const n of ['pointerup', 'pointercancel']) c.addEventListener(n, e => { ds.delete(e.pointerId); ant = 0; });
-    c.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(Math.sign(e.deltaY) * .12)); }, { passive: false }); c.addEventListener('contextmenu', e => e.preventDefault());
+    c.addEventListener('wheel', e => { if (document.activeElement !== c && !e.ctrlKey) return; e.preventDefault(); zoom(Math.exp(Math.sign(e.deltaY) * .12)); }, { passive: false }); c.addEventListener('contextmenu', e => e.preventDefault());
     c.addEventListener('keydown', e => { const k = { ArrowLeft: [-.12, 0], ArrowRight: [.12, 0], ArrowUp: [0, .08], ArrowDown: [0, -.08] }[e.key]; if (k) { e.preventDefault(); girar(...k); } else if ('+='.includes(e.key)) zoom(.88); else if (e.key === '-') zoom(1.14); });
     addEventListener('resize', desenhar);
   }
@@ -97,9 +99,29 @@
     const w = el.clientWidth || 800, h = tela.clientHeight || 420, t = mod.caixa[1].map((v, i) => Math.round((v - mod.caixa[0][i]) / 4)).join();
     if (op.vista || !ultimo || ultimo !== t) apontar(op.vista || (cam.tipo in { livre: 1, lateral: 1, cima: 1, frente: 1 } ? cam.tipo : 'livre'), r, mod, w, h); ultimo = t; desenhar(); return mod.usados;
   }
+  // Palco da apresentação: voa de um assunto a outro e gira devagar. Mexer com o dedo ou o mouse assume o comando.
+  async function palco(el, r, d, op = {}) {
+    await preparar(); let mod, fin = null, vivo = true, de = null, para = null, t0 = 0, ant = 0, solto = false; const antes = { ...cam, alvo: cam.alvo.slice() };
+    const por = q => { if (fin === q) return; fin = q; mod = raiz.Modelo3d.montar(r, { d, final: q }); montarCena(mod, r); };
+    const rumo = i => { const m = r.mapa.g[i], h = r.mapa.gancho(r.mapa.ini, i); return -Math.atan2(h[1] - m.y, h[0] - m.x); }, copia = () => ({ ...cam, alvo: cam.alvo.slice() });
+    por(false); el.replaceChildren(tela); const mexe = () => { solto = true; op.mexeu?.(); }; tela.addEventListener('pointerdown', mexe);
+    function ir(p) {
+      por(!!p.final); const atual = copia(), c = p.c, re = c.re && new RegExp(c.re), sub = re ? mod.partes.filter(q => re.test(q.camada)) : mod.partes.slice(), a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9], poe = (v, i) => { a[i] = Math.min(a[i], v); b[i] = Math.max(b[i], v); };
+      if (c.chao) { sub.length = 0; for (const q of mod.circulos) if (q.camada === 'AREA_ISOLADA') sub.push({ camada: '', faces: Array.from({ length: 24 }, (_, i) => [[q.x + q.r * Math.cos(i / 12 * Math.PI), q.y + q.r * Math.sin(i / 12 * Math.PI), 0]]) }); }
+      for (const q of sub) { for (const fc of q.faces) for (const v of fc) v.forEach(poe); if (q.tri) for (let i = 0; i < q.tri.length; i++) poe(q.tri[i], i % 3); }
+      Object.assign(cam, { az: rumo((c.g || 1) - 1) + c.az, el: c.el, fov: 30, tipo: 'palco' }); if (a[0] < 1e9) enquadrar({ caixa: [a, b], partes: sub }, el.clientWidth || 800, el.clientHeight || 500); cam.dist *= 1.06; para = copia();
+      if (de && !op.calmo) { de = atual; de.az = para.az + Math.atan2(Math.sin(de.az - para.az), Math.cos(de.az - para.az)); Object.assign(cam, de); t0 = performance.now(); } else { de = para; t0 = -1e9; } solto = false;
+    }
+    (function quadroP(t) {
+      if (!vivo) return; requestAnimationFrame(quadroP); const dt = Math.min(60, t - ant || 0); ant = t; if (!para || !tela.isConnected) return;
+      if (!solto) { const k = Math.max(0, Math.min(1, (t - t0) / 1900)), s = k * k * k * (k * (6 * k - 15) + 10), m = (x, y) => x + (y - x) * s; if (k < 1) { cam.az = m(de.az, para.az); cam.el = m(de.el, para.el); cam.fov = m(de.fov, para.fov); cam.dist = m(de.dist, para.dist) * (1 + .12 * Math.sin(Math.PI * s)); cam.alvo = de.alvo.map((v, i) => m(v, para.alvo[i])); } else if (!op.calmo) { if (!para.chegou) { para.chegou = 1; Object.assign(cam, { ...para, alvo: para.alvo.slice() }); } cam.az += dt * .00005; } }
+      desenhar();
+    })(performance.now());
+    return { ir, parar() { vivo = false; tela.removeEventListener('pointerdown', mexe); tela.remove(); Object.assign(cam, antes); ultimo = null; cam.tipo = 'livre'; } };
+  }
   // Imagem JPEG para o PDF, sem mexer na vista da tela.
   async function foto(r, d, w, h, tipo = 'livre', final) {
-    await preparar(); const antes = { ...cam, alvo: cam.alvo.slice() }, mod = raiz.Modelo3d.montar(r, { d, final }); montarCena(mod, r); cena.background = new T.Color('#ffffff');
+    await preparar(); const antes = { ...cam, alvo: cam.alvo.slice() }, mod = raiz.Modelo3d.montar(r, { d, final }); montarCena(mod, r); cena.background = new T.Color('#ffffff'); cena.fog.color.set('#ffffff');
     const ft = r.mapa.foto; if (ft) await new Promise(ok => { const i = new Image(); i.onload = i.onerror = () => setTimeout(ok, 30); i.src = ft.href; });
     apontar(tipo, r, mod, w, h); rend.setPixelRatio(1); rend.setSize(w, h, false); rend.render(cena, camera(w, h)); const u = tela.toDataURL('image/jpeg', .88); Object.assign(cam, antes); firme(); return u;
   }
@@ -140,5 +162,5 @@
     } } finally { rend.setRenderTarget(null); rend.toneMapping = ant.tm; rend.setPixelRatio(ant.pr); }
     return sai;
   }
-  raiz.Visor3d = { mostrar, foto, traco, zoom };
+  raiz.Visor3d = { mostrar, palco, foto, traco, zoom };
 })(window);

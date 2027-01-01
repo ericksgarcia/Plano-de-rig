@@ -368,10 +368,11 @@
     const r = Mapa.analisar(D), LC = innerWidth < 700 ? 480 : 1000; geo = r.geo; tela = r;
     if ($('rede') && $('rede') !== document.activeElement) $('rede').value = D.rede || '';
     for (const g of r.guindastes) for (const k of CONTAS) { const e = $(`g${g.i}_${k}`), v = D[e?.id] || ''; if (e && e !== document.activeElement && e.value !== v) e.value = v; }
-    $('intro').textContent = D.exemplo ? 'Exemplo fictício: arraste os guindastes para testar. Clique em Novo plano para fazer o seu.' : document.body.classList.contains('vazio') ? 'Comece pela peça. O desenho aparece quando ela tiver peso e medidas. O plano fica salvo sozinho neste navegador.' : 'Arraste os guindastes e a peça no mapa. Raio, capacidade e folgas mudam na hora.';
+    $('intro').textContent = D.exemplo ? 'Exemplo fictício, com dois guindastes. Clique em Apresentar para ver o içamento passo a passo, ou em Novo plano para fazer o seu.' : document.body.classList.contains('vazio') ? 'Comece pela peça. O desenho aparece quando ela tiver peso e medidas. O plano fica salvo sozinho neste navegador.' : 'Arraste os guindastes e a peça no mapa. Raio, capacidade e folgas mudam na hora.';
     if (vista === 'mapa') desenharMapa(r, LC, leve);
     else if (vista === 'iso') ver3d(r);
     else $('cena').innerHTML = `<svg viewBox="0 0 ${LC} 420" role="img" aria-label="Desenho do içamento">${{ corte, alcance }[vista](r, 0, 8, LC, 408, vista === 'alcance' ? r.d : undefined)}</svg>`;
+    $('mostrar').hidden = !da3d(r); document.body.classList.toggle('em3d', vista === 'iso');
     $('mover').hidden = vista !== 'mapa'; if (vista === 'mapa') painelMapa(r, leve);
     $('ver').className = 'b ' + r.veredito;
     $('vt').textContent = { falha: 'Não executar: há critério não atendido', pendente: 'Incompleto: faltam dados', atencao: 'Há pontos de atenção a resolver', ok: 'Critérios calculados atendidos' }[r.veredito];
@@ -437,7 +438,7 @@
   function ver3d(r) {
     if (!da3d(r)) { $('cena').innerHTML = `<svg viewBox="0 0 1000 420" role="img" aria-label="Desenho do içamento">${iso(r, 0, 8, 1000, 408)}</svg>`; return; }
     if (!r.mapa.fim) final3d = false;
-    if (!no3d) { no3d = document.createElement('div'); no3d.id = 'v3d'; no3d.innerHTML = '<div class="a" id="v3b"></div><p id="v3o"></p>'; no3d.addEventListener('click', e => {
+    if (!no3d) { no3d = document.createElement('div'); no3d.id = 'v3d'; no3d.innerHTML = '<div class="a" id="v3b"></div><details><summary>Sobre este desenho</summary><p id="v3o"></p></details>'; no3d.addEventListener('click', e => {
       const s = e.target.dataset; if (s.v3) { pede3d = s.v3; ver3d(tela); } if (s.z3) Visor3d.zoom(+s.z3); if ('fim3' in s) { final3d = !final3d; ver3d(tela); }
       if ('dxf' in s) { aviso('Montando o arquivo CAD.'); setTimeout(() => entregar(nomeArq() + '.dxf', new Blob([Modelo3d.dxf(Modelo3d.montar(tela, { d: tela.d, final: final3d }))], { type: 'application/dxf' })), 30); }
     }); }
@@ -445,13 +446,13 @@
     const foco = document.activeElement?.dataset?.v3 || null;
     $('v3b').innerHTML = [['livre', 'Perspectiva'], ['lateral', 'Lateral'], ['cima', 'De cima'], ['frente', 'De frente']].map(([k, t]) => `<button type="button" data-v3="${k}">${t}</button>`).join('') + '<button type="button" data-z3=".8" aria-label="Aproximar">+</button><button type="button" data-z3="1.25" aria-label="Afastar">-</button>' + (r.mapa.fim ? `<button type="button" data-fim3 aria-pressed="${final3d}">Posição final</button>` : '') + '<button type="button" data-dxf>Baixar CAD 3D (DXF)</button>';
     if (foco) $('v3b').querySelector(`[data-v3=${foco}]`)?.focus();
-    $('v3o').textContent = 'Arraste para girar, use dois dedos ou a roda para aproximar. ' + Folhas.origem(D, r);
+    $('v3o').textContent = 'Arraste para girar. Clique no desenho para usar a roda ou dois dedos e aproximar. ' + Folhas.origem(D, r);
     const v = pede3d; pede3d = null;
-    Visor3d.mostrar(no3d, r, r.d, { vista: v, final: final3d, vale: () => vista === 'iso' }).then(() => { if (tela === r) $('v3o').textContent = 'Arraste para girar, use dois dedos ou a roda para aproximar. ' + Folhas.origem(D, r) + ' ' + Folhas.creditos(r, D); }).catch(e => { console.error(e); vista === 'iso' && ($('cena').innerHTML = `<svg viewBox="0 0 1000 420" role="img" aria-label="Desenho do içamento">${iso(r, 0, 8, 1000, 408)}</svg>`); });
+    Visor3d.mostrar(no3d, r, r.d, { vista: v, final: final3d, vale: () => vista === 'iso' }).then(() => { if (tela === r) $('v3o').textContent = 'Arraste para girar. Clique no desenho para usar a roda ou dois dedos e aproximar. ' + Folhas.origem(D, r) + ' ' + Folhas.creditos(r, D); }).catch(e => { console.error(e); vista === 'iso' && ($('cena').innerHTML = `<svg viewBox="0 0 1000 420" role="img" aria-label="Desenho do içamento">${iso(r, 0, 8, 1000, 408)}</svg>`); });
   }
   // Prévia com o desenho definitivo: só quando as folhas estão à vista e a pessoa parou de mexer.
   let previa = null, aVista = false, semTraco = false;
-  function preverDepois() { clearTimeout(previa); if (!aVista || semTraco) return; previa = setTimeout(async () => { const s = JSON.stringify(D), t0 = performance.now(), im = await fazerFotos();
+  function preverDepois() { clearTimeout(previa); if (!aVista || semTraco) return; previa = setTimeout(async () => { if (Apresentar.aberto()) return; const s = JSON.stringify(D), t0 = performance.now(), im = await fazerFotos();
     // Aparelho lento: a prévia deixa de se refazer sozinha. O PDF continua saindo com o desenho em traço.
     if (performance.now() - t0 > 2500) { semTraco = true; $('exp').textContent = 'O PDF sai com estas folhas. Neste aparelho, o desenho em traço entra só ao baixar. Quem assina é o responsável técnico habilitado.'; } if (!im) { semTraco = da3d(tela); return; } if (s === JSON.stringify(D)) { folhas = gerar(D, tela, im); $('folhas').innerHTML = folhas.join(''); } }, 900); }
   if ('IntersectionObserver' in window) new IntersectionObserver(l => { aVista = l.at(-1).isIntersecting; if (aVista && tela && fotos?.s !== JSON.stringify(D)) preverDepois(); }).observe($('folhas'));
@@ -673,7 +674,9 @@
     if ('alinha' in s) { passo(); Mapa.soltar(D); for (const g of [1, 2]) if (D[`g${g}_rmin`]) delete D[`g${g}_rmin`]; montar(); }
   });
 
-  const carregar = d => { medida = null; movefoto = false; feitos = []; sim = null; D = d; nomeando = null; edicao = null; manter = false; aba = 0; mapaJa = false; ultimoCampo = null; delete achados[1]; delete achados[2]; montar(); };
+  const irVista = v => { vista = v; document.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === v)); };
+  $('mostrar').onclick = () => { clearTimeout(timer); atualizar(); clearTimeout(previa); Apresentar.abrir(D, tela, pdf => { if (vista === 'iso') ver3d(tela); if (pdf) { $('folhas-t').scrollIntoView({ block: 'start' }); $('pdf').click(); } }); };
+  const carregar = d => { irVista(d.exemplo ? 'iso' : 'mapa'); medida = null; movefoto = false; feitos = []; sim = null; D = d; nomeando = null; edicao = null; manter = false; aba = 0; mapaJa = false; ultimoCampo = null; delete achados[1]; delete achados[2]; montar(); };
   const confirmar = (t, fn) => { $('confmsg').textContent = t; $('conf').hidden = false; acao = fn; $('nao').focus(); };
   const trocar = (t, fn) => D.exemplo ? fn() : confirmar(t, fn);
   // Trocou o plano da tela: dá para voltar atrás.

@@ -345,7 +345,7 @@
     if (n === 3) { const R = Math.min(v / Math.sqrt(3), W / 2 / .866, C / 2); return [[-R * .866, -R / 2], [R * .866, -R / 2], [0, R]]; }
     const D = Math.hypot(W, C), k = Math.min(1, v / D) / 2; return [[-W * k, -C * k], [W * k, -C * k], [-W * k, C * k], [W * k, C * k]];
   }
-  const VERSAO = '7'; // a mesma do NOME em sw.js
+  const VERSAO = '8'; // a mesma do NOME em sw.js
   raiz.Calc = { calcular, pegas, VERSAO, veredito, config, mesmaCfg, anguloEm, lancas, lerTabela, fatorVento, SOLOS, num, f, rad, PE_LANCA, FOLGA_MOITAO, MEIA_LANCA, FATOR_PATOLA };
   if (typeof module !== 'undefined') module.exports = raiz.Calc;
 })(typeof window !== 'undefined' ? window : globalThis);
